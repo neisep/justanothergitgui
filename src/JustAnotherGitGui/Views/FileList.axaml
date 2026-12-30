@@ -1,0 +1,44 @@
+<ListBox xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+         xmlns:m="using:JustAnotherGitGui.Models" xmlns:views="using:JustAnotherGitGui.Views"
+         x:Class="JustAnotherGitGui.Views.FileList"
+         ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+  <ListBox.Styles>
+    <Style Selector="Grid.change"><Setter Property="Background" Value="Transparent"/></Style>
+    <Style Selector="ListBoxItem:pointerover Grid.change"><Setter Property="Background" Value="#202C40"/></Style>
+    <Style Selector="ListBoxItem:selected Grid.change"><Setter Property="Background" Value="#233C5C"/></Style>
+    <Style Selector="ListBoxItem:selected Grid.change > Border.marker"><Setter Property="Background" Value="#79B2FF"/></Style>
+  </ListBox.Styles>
+  <ListBox.ItemContainerTheme>
+    <ControlTheme TargetType="ListBoxItem">
+      <Setter Property="Template">
+        <ControlTemplate>
+          <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}"
+                            ContentTemplate="{TemplateBinding ContentTemplate}" HorizontalContentAlignment="Stretch"/>
+        </ControlTemplate>
+      </Setter>
+    </ControlTheme>
+  </ListBox.ItemContainerTheme>
+  <ListBox.ItemTemplate>
+    <DataTemplate x:DataType="m:IFileRow">
+      <Grid Classes="change" Height="33" ColumnDefinitions="3,*,Auto,Auto"
+            ToolTip.Tip="{Binding Path}" ToolTip.Placement="Right">
+        <Border Classes="marker"/>
+        <Grid Grid.Column="1" ColumnDefinitions="Auto,24,*" Background="Transparent" Margin="6,0,4,0">
+          <Border Width="{Binding Depth, Converter={x:Static views:FileList.Indent}}"/>
+          <TextBlock Grid.Column="1" Classes="icon" HorizontalAlignment="Center"
+                     Text="{Binding ., Converter={x:Static views:FileList.Icon}}"/>
+          <TextBlock Grid.Column="2" Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+        </Grid>
+        <TextBlock Grid.Column="2" Text="{Binding DisplayCode}" VerticalAlignment="Center" FontSize="12"
+                   Foreground="{Binding ., Converter={x:Static views:FileList.StatusBrush}}" Margin="0,0,6,0"/>
+        <Button Grid.Column="1" Grid.ColumnSpan="2" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+                IsVisible="{Binding IsFolder}" AutomationProperties.Name="{Binding Path}" Opacity="0" Click="ToggleFolder" DoubleTapped="HandledTap" Focusable="False"/>
+        <Button Classes="fileAction" Grid.Column="3" Padding="4,0" Width="30" Click="ToggleFile" DoubleTapped="HandledTap"
+                IsVisible="{Binding $parent[views:FileList].Editable}" VerticalAlignment="Stretch"
+                IsEnabled="{Binding CanToggle}" ToolTip.Tip="{Binding ., Converter={x:Static views:FileList.Hint}}">
+          <TextBlock Classes="icon" Text="{Binding ., Converter={x:Static views:FileList.ActionIcon}}"/>
+        </Button>
+      </Grid>
+    </DataTemplate>
+  </ListBox.ItemTemplate>
+</ListBox>

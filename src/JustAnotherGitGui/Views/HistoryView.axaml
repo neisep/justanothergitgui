@@ -1,0 +1,137 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:views="using:JustAnotherGitGui.Views" xmlns:nf="using:neisep.NerdFonts"
+             xmlns:m="using:JustAnotherGitGui.Models" xmlns:vm="using:JustAnotherGitGui.ViewModels"
+             x:Class="JustAnotherGitGui.Views.HistoryView" x:DataType="vm:HistoryViewModel">
+  <UserControl.Styles>
+    <Style Selector="ListBox">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="Padding" Value="0"/>
+      <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled"/>
+    </Style>
+    <Style Selector="ListBoxItem">
+      <Setter Property="Padding" Value="0"/>
+      <Setter Property="Margin" Value="0"/>
+      <Setter Property="MinHeight" Value="0"/>
+      <Setter Property="CornerRadius" Value="0"/>
+      <Setter Property="Foreground" Value="#E0E5EE"/>
+    </Style>
+    <Style Selector="ListBoxItem:pointerover Grid.item"><Setter Property="Background" Value="#202C40"/></Style>
+    <Style Selector="ListBoxItem:selected Grid.item"><Setter Property="Background" Value="#233C5C"/></Style>
+    <Style Selector="ListBoxItem:selected Grid.item > Border.marker"><Setter Property="Background" Value="#79B2FF"/></Style>
+    <Style Selector="Border.ref">
+      <Setter Property="CornerRadius" Value="4"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+      <Setter Property="Padding" Value="7,3"/>
+      <Setter Property="Margin" Value="0,0,8,0"/>
+      <Setter Property="Background" Value="#142F4D"/>
+      <Setter Property="TextElement.Foreground" Value="#98CAFF"/>
+    </Style>
+    <Style Selector="Border.ref TextBlock"><Setter Property="FontSize" Value="12"/></Style>
+    <Style Selector="Border.ref.remote">
+      <Setter Property="Background" Value="#193D36"/>
+      <Setter Property="TextElement.Foreground" Value="#72DFB3"/>
+    </Style>
+    <Style Selector="Border.ref.tag">
+      <Setter Property="Background" Value="#463721"/>
+      <Setter Property="TextElement.Foreground" Value="#F4C478"/>
+    </Style>
+  </UserControl.Styles>
+  <Grid Background="#151921">
+    <Grid.RowDefinitions>
+      <RowDefinition Height="1.05*" MinHeight="140"/>
+      <RowDefinition Height="5"/>
+      <RowDefinition Height="*" MinHeight="160"/>
+    </Grid.RowDefinitions>
+    <Grid RowDefinitions="32,*,Auto">
+      <Border Background="#202633" BorderBrush="#303744" BorderThickness="0,0,0,1">
+        <Grid ColumnDefinitions="94,*,124,106,88">
+          <TextBlock Classes="subtle" Text="Graph" Margin="22,0"/>
+          <TextBlock Grid.Column="1" Classes="subtle" Text="Commit"/>
+          <TextBlock Grid.Column="2" Classes="subtle" Text="Author"/>
+          <TextBlock Grid.Column="3" Classes="subtle" Text="Date"/>
+          <TextBlock Grid.Column="4" Classes="subtle" Text="Hash"/>
+        </Grid>
+      </Border>
+      <ListBox Grid.Row="1" x:Name="CommitRows" ItemsSource="{Binding Commits}" SelectedItem="{Binding SelectedCommit, Mode=TwoWay}">
+        <ListBox.ItemTemplate>
+          <DataTemplate x:DataType="m:GraphRow">
+            <Grid Classes="item" ColumnDefinitions="94,*,124,106,88" Height="36" ToolTip.Tip="{Binding Commit.Details}">
+              <Border Classes="marker" Width="3" HorizontalAlignment="Left"/>
+              <views:CommitGraph/>
+              <DockPanel Grid.Column="1" Margin="0,0,12,0">
+                <ItemsControl ItemsSource="{Binding Commit.VisibleRefs}">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="m:HistoryRef">
+                      <Border Classes="ref" Classes.remote="{Binding IsRemote}" Classes.tag="{Binding IsTag}" MaxWidth="190">
+                        <DockPanel>
+                          <TextBlock Classes="icon" Text="{x:Static nf:Oct.GitBranch}" IsVisible="{Binding IsBranch}"/>
+                          <TextBlock Classes="icon" Text="{x:Static nf:Oct.Cloud}" IsVisible="{Binding IsRemote}"/>
+                          <TextBlock Classes="icon" Text="{x:Static nf:Oct.Tag}" IsVisible="{Binding IsTag}"/>
+                          <TextBlock Text="{Binding Name}" Margin="6,0,0,0" TextTrimming="CharacterEllipsis"/>
+                        </DockPanel>
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Classes="subtle" Margin="0,0,8,0" Text="{Binding Commit.ExtraRefs, StringFormat='+{0}'}"
+                           IsVisible="{Binding Commit.HasExtraRefs}"/>
+                <TextBlock Text="{Binding Commit.Info.Summary}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+              </DockPanel>
+              <TextBlock Grid.Column="2" Classes="subtle" Foreground="#C3CCDA" Text="{Binding Commit.Info.Author}" TextTrimming="CharacterEllipsis" Margin="0,0,10,0"/>
+              <TextBlock Grid.Column="3" Classes="subtle" Text="{Binding Commit.Info.Time}" TextTrimming="CharacterEllipsis"/>
+              <TextBlock Grid.Column="4" Classes="subtle" Foreground="#8CBFFF" FontFamily="Consolas,DejaVu Sans Mono,monospace" Text="{Binding Commit.Info.ShortId}"/>
+            </Grid>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+      <StackPanel Grid.Row="2" HorizontalAlignment="Center">
+        <TextBlock Classes="subtle" Margin="12,6" TextWrapping="Wrap" Text="{Binding Message}" IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+        <Button Command="{Binding MoreCommand}" IsVisible="{Binding HasMore}" Content="Load older commits"/>
+      </StackPanel>
+    </Grid>
+    <GridSplitter Grid.Row="1" ResizeDirection="Rows" Background="#303744" HorizontalAlignment="Stretch"/>
+    <Grid Grid.Row="2" RowDefinitions="42,*" x:Name="CommitDetails" IsVisible="{Binding SelectedCommit, Converter={x:Static ObjectConverters.IsNotNull}}">
+      <Border Background="#202633" BorderBrush="#303744" BorderThickness="0,0,0,1" Padding="16,0">
+        <DockPanel>
+          <TextBlock Classes="icon" Foreground="#79B2FF" Text="{x:Static nf:Oct.GitCommit}" Margin="0,0,10,0"/>
+          <TextBlock Classes="subtle" Foreground="#8CBFFF" FontFamily="Consolas,DejaVu Sans Mono,monospace" Text="{Binding SelectedCommit.Commit.Info.ShortId}" Margin="0,0,14,0"/>
+          <TextBlock Classes="subtle" DockPanel.Dock="Right" Text="{Binding SelectedCommit.Commit.Info.Author}" MaxWidth="155" TextTrimming="CharacterEllipsis" Margin="14,0,0,0"/>
+          <TextBlock Classes="title" Text="{Binding SelectedCommit.Commit.Info.Summary}" ToolTip.Tip="{Binding SelectedCommit.Commit.Details}"/>
+        </DockPanel>
+      </Border>
+      <Border Grid.Row="1" Classes="panel" BorderThickness="0,0,1,0" Width="225" HorizontalAlignment="Left">
+        <Grid RowDefinitions="38,*">
+          <StackPanel Orientation="Horizontal" Spacing="10" Margin="16,0">
+            <TextBlock Classes="title" Text="Changed files" FontSize="12"/>
+            <Border CornerRadius="10" Padding="7,2" VerticalAlignment="Center" Background="#303744">
+              <TextBlock Classes="subtle" Text="{Binding Files.Length}"/>
+            </Border>
+          </StackPanel>
+          <StackPanel HorizontalAlignment="Right" Orientation="Horizontal" IsVisible="{Binding TreeView}" Margin="0,0,6,0">
+            <Button Click="ExpandFiles" Padding="5" ToolTip.Tip="Expand all folders"><TextBlock Classes="icon" Text="{x:Static nf:Oct.Unfold}"/></Button>
+            <Button Click="CollapseFiles" Padding="5" ToolTip.Tip="Collapse all folders"><TextBlock Classes="icon" Text="{x:Static nf:Oct.Fold}"/></Button>
+          </StackPanel>
+          <views:FileList x:Name="FileRows" Grid.Row="1"/>
+        </Grid>
+      </Border>
+      <Grid Grid.Row="1" Margin="225,0,0,0" RowDefinitions="38,*">
+        <Border Classes="panel" BorderThickness="0,0,0,1" Padding="14,0,6,0">
+          <DockPanel IsVisible="{Binding SelectedFile, Converter={x:Static ObjectConverters.IsNotNull}}">
+            <Button DockPanel.Dock="Right" x:Name="DiffMode" Command="{Binding ToggleModeCommand}" Margin="8,0,0,0" Content="{Binding ModeLabel}"/>
+            <TextBlock DockPanel.Dock="Right" VerticalAlignment="Center" Text="{Binding Removed}" Foreground="#FF8C90"/>
+            <TextBlock DockPanel.Dock="Right" VerticalAlignment="Center" Text="{Binding Added}" Foreground="#61D6A0" Margin="10,0"/>
+            <TextBlock Classes="title" Text="{Binding SelectedFile.Path}" ToolTip.Tip="{Binding SelectedFile.Path}"/>
+          </DockPanel>
+        </Border>
+        <DockPanel Grid.Row="1">
+          <TextBlock DockPanel.Dock="Top" Classes="subtle" Margin="12,6" TextWrapping="Wrap"
+                     Text="{Binding DetailMessage}" IsVisible="{Binding DetailMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+          <ListBox x:Name="FilePreview" ItemsSource="{Binding Rows}" ScrollViewer.HorizontalScrollBarVisibility="Auto"/>
+        </DockPanel>
+      </Grid>
+    </Grid>
+  </Grid>
+</UserControl>

@@ -1,0 +1,221 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Input;
+using Avalonia.VisualTree;
+using JustAnotherGitGui.Models;
+using JustAnotherGitGui.ViewModels;
+using JustAnotherGitGui.Views;
+using Xunit;
+
+namespace JustAnotherGitGui.Tests;
+
+public sealed class FileTreeTests
+{
+    [Fact]
+    public void CompactsCountsAndRestoresAfterFiltering()
+    {
+        Change[] files = [new("src/app/A/name.cs", 'M', false), new("README", 'M', false),
+            new("src/app/B/name.cs", '?', false), new("src/app/A/other.cs", '?', false)];
+        var tree = new FileTree();
+        tree.Update(files, true);
+        Assert.Equal(["src/app", "A", "name.cs", "other.cs", "B", "name.cs", "README"], tree.Rows.Select(r => r.Name));
+        Assert.Equal("3", tree.Rows[0].DisplayCode);
+        Assert.Equal("2", tree.Rows[1].DisplayCode);
+        Assert.Equal(2, tree.Rows[2].Depth);
+        tree.Toggle(tree.Rows[1]);
+        Assert.Equal(5, tree.Rows.Length);
+        Assert.Equal([files[0], files[3]], tree.Rows[1].Files);
+        tree.Update([files[0], files[2]], true, "name");
+        Assert.Equal(5, tree.Rows.Length);
+        tree.ExpandAll(false);
+        Assert.Equal("2", Assert.Single(tree.Rows).DisplayCode);
+        tree.Update(files, true);
+        Assert.False(tree.Rows[1].Expanded);
+        tree.Update(files, false);
+        Assert.Same(files, tree.Rows);
+        tree.Update([files[0], files[3]], true);
+        Assert.Equal("src/app/A", Assert.Single(tree.Rows).Name);
+        tree.ExpandAll(true);
+        Assert.Equal(3, tree.Rows.Length);
+        tree.Update([], true);
+        Assert.Empty(tree.Rows);
+    }
+
+    [Fact]
+    public async Task FolderSkipsConflictsAndNestedRepositoriesAndReportsGitErrors()
+    {
+        using var box = new Sandbox();
+        await box.Init();
+        box.Write("dir/conflict", "base\n");
+        await box.Repo.Stage();
+        await box.Repo.Commit("initial", "", false);
+        await box.Repo.Switch("topic", true);
+        box.Write("dir/conflict", "topic\n");
+        await box.Repo.Stage();
+        await box.Repo.Commit("topic", "", false);
+        await box.Repo.Switch("main", false);
+        box.Write("dir/conflict", "main\n");
+        await box.Repo.Stage();
+        await box.Repo.Commit("main", "", false);
+        await Assert.ThrowsAnyAsync<InvalidOperationException>(() => box.Git.Run("merge", "topic"));
+        var conflicts = await box.Git.Run("ls-files", "-u");
+        Assert.NotEmpty(conflicts);
+        await box.Git.Run("init", "dir/nested");
+        box.Write("dir/[literal]", "ok");
+        var vm = new MainViewModel(box.Storage);
+        await vm.Start(box.Root);
+        var tree = new FileTree();
+        tree.Update(vm.Pending, true);
+        Assert.Contains(tree.Rows[0].Files, f => !f.CanToggle);
+        var lockFile = box.Write(".git/index.lock", "");
+        await vm.Toggle(tree.Rows[0].Files);
+        Assert.True(vm.Failed);
+        Assert.Contains("index.lock", vm.Message);
+        File.Delete(lockFile);
+        await vm.Toggle(tree.Rows[0].Files);
+        Assert.False(vm.Failed, vm.Message);
+        Assert.Equal("dir/[literal]", Assert.Single(vm.Staged).Path);
+        Assert.Equal(conflicts, await box.Git.Run("ls-files", "-u"));
+    }
+}
+
+public sealed partial class WindowTests
+{
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task FileTreeSelectionAndDoubleClick(bool tree)
+    {
+        using var box = new Sandbox();
+        await box.Init();
+        box.Write("a/file", "one");
+        box.Write("b/file", "two");
+        box.Write("root", "three");
+        await Session.Value.Dispatch(async () =>
+        {
+            var vm = new MainViewModel(box.Storage);
+            vm.Configure(new() { FileTreeView = tree });
+            var view = new MainWindow { DataContext = vm };
+            view.Show();
+            try
+            {
+                await vm.Start(box.Root);
+                var list = view.FindControl<FileList>("Changes")!;
+                void Click(string path, RawInputModifiers modifiers = default)
+                {
+                    view.UpdateLayout();
+                    var row = list.GetRealizedContainers().Single(c => c.DataContext is IFileRow r && r.Path == path);
+                    var point = row.TranslatePoint(new Point(80, 16), view)!.Value;
+                    view.MouseMove(point);
+                    view.MouseDown(point, MouseButton.Left, modifiers);
+                    view.MouseUp(point, MouseButton.Left, modifiers);
+                }
+                Click("a/file");
+                Click("b/file", RawInputModifiers.Control);
+                Assert.Equal(2, list.SelectedItems!.Count);
+                view.KeyPress(Key.S, RawInputModifiers.Control, default, null);
+                view.KeyRelease(Key.S, RawInputModifiers.Control, default, null);
+                await Idle(vm);
+                Assert.Equal("root", Assert.Single(vm.Pending).Path);
+                Click("root");
+                Click("root");
+                await Idle(vm);
+                Assert.Equal(3, vm.Staged.Length);
+            }
+            finally { view.Close(); }
+            return true;
+        }, CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(15));
+    }
+
+    [Fact]
+    public async Task FileTreeWorkspaceAndHistory()
+    {
+        using var box = new Sandbox();
+        await box.Init();
+        box.Write("app/core/views/one/RepeatedNameWithAVeryLongSuffix.cs", "one\n");
+        box.Write("app/core/views/two/RepeatedNameWithAVeryLongSuffix.cs", "two\n");
+        box.Write("app/core/service.cs", "hidden\n");
+        box.Write("app/main.cs", "main\n");
+        for (int i = 0; i < 400; i++) box.Write($"tests/group{i / 10:D2}/file{i}.cs", "test\n");
+        await Session.Value.Dispatch(async () =>
+        {
+            var vm = new MainViewModel(box.Storage);
+            var view = new MainWindow { DataContext = vm, Width = 1050 };
+            view.Show();
+            try
+            {
+                await vm.Start(box.Root);
+                var pending = view.FindControl<FileList>("Changes")!;
+                var staged = view.FindControl<FileList>("Index")!;
+                void Click(Control control, double x)
+                {
+                    view.UpdateLayout();
+                    var point = control.TranslatePoint(new Point(x, 16), view)!.Value;
+                    view.MouseMove(point);
+                    view.MouseDown(point, MouseButton.Left);
+                    view.MouseUp(point, MouseButton.Left);
+                    view.UpdateLayout();
+                }
+                Capture(view, "tree-many");
+                Assert.True(pending.ItemCount > 400);
+                Assert.InRange(pending.GetRealizedContainers().Count(), 1, 50);
+                Click(pending, 60);
+                Assert.False(((IFileRow)pending.Items[0]!).Expanded);
+                Assert.Empty(vm.Staged);
+                view.KeyPress(Key.Right, default, default, null);
+                view.KeyRelease(Key.Right, default, default, null);
+                Assert.True(((IFileRow)pending.Items[0]!).Expanded);
+                view.KeyPress(Key.Left, default, default, null);
+                view.KeyRelease(Key.Left, default, default, null);
+                Assert.False(((IFileRow)pending.Items[0]!).Expanded);
+                await vm.Reload();
+                Assert.False(((IFileRow)pending.Items[0]!).Expanded);
+                vm.Filter = "repeated";
+                Assert.Equal(5, pending.ItemCount);
+                Capture(view, "tree-filter");
+                Click(pending, 60);
+                Capture(view, "tree-click");
+                Assert.Equal(1, pending.ItemCount);
+                Click(pending, pending.Bounds.Width - 16);
+                await Idle(vm);
+                Assert.Equal(2, vm.Staged.Length);
+                Assert.All(vm.Staged, f => Assert.Contains("Repeated", f.Path));
+                vm.Filter = "";
+                Assert.False(((IFileRow)pending.Items[0]!).Expanded);
+                await vm.Toggle(vm.Pending.Where(f => f.Path == "app/core/service.cs"));
+                vm.Filter = "repeated";
+                Click(staged, staged.Bounds.Width - 16);
+                await Idle(vm);
+                vm.Filter = "";
+                Assert.Equal("app/core/service.cs", Assert.Single(vm.Staged).Path);
+                await vm.Toggle(vm.Staged);
+                Assert.Empty(vm.Staged);
+                Assert.Equal(404, vm.Pending.Length);
+                Click(view.FindControl<Button>("ListMode")!, 12);
+                Assert.Equal(404, pending.ItemCount);
+                var reopened = new MainViewModel(box.Storage);
+                await reopened.Start(box.Root);
+                Assert.False(reopened.TreeView);
+                Click(view.FindControl<Button>("TreeMode")!, 12);
+                await box.Repo.Stage();
+                await box.Repo.Commit("all files", "", false);
+                await vm.Reload();
+                vm.Inspect(vm.State.Head);
+                var history = view.FindControl<HistoryView>("HistoryPreview")!.FindControl<FileList>("FileRows")!;
+                await Until(() => history.ItemCount > 400);
+                history.SelectedIndex = history.Items.Cast<IFileRow>().ToList().FindIndex(r => r.File?.Path.Contains("/two/") == true);
+                await Until(() => vm.Graph.Rows.Any(r => r.Left == "+two"));
+                Capture(view, "tree-history");
+                history.ExpandAll(false);
+                Assert.Equal(2, history.ItemCount);
+                history.ExpandAll(true);
+                Assert.True(history.ItemCount > 400);
+                view.UpdateLayout();
+                Assert.DoesNotContain(history.GetVisualDescendants().OfType<Button>(), b => b.IsEffectivelyVisible && b.Classes.Contains("fileAction"));
+            }
+            finally { view.Close(); }
+            return true;
+        }, CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(30));
+    }
+}

@@ -1,2 +1,9 @@
 /target
 /.repository-context
+
+/archive/target/
+**/bin/
+**/obj/
+.vs/
+*.user
+TestResults/

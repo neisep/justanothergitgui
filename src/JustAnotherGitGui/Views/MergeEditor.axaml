@@ -1,0 +1,120 @@
+<UserControl xmlns:ae="using:AvaloniaEdit" xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:nf="using:neisep.NerdFonts" x:Class="JustAnotherGitGui.Views.MergeEditor">
+  <UserControl.Styles>
+    <Style Selector="CheckBox.block">
+      <Setter Property="Width" Value="30"/>
+      <Setter Property="Height" Value="20"/>
+      <Setter Property="MinWidth" Value="0"/>
+      <Setter Property="MinHeight" Value="0"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Grid Background="Transparent">
+            <Grid Width="14" Height="14">
+              <Border CornerRadius="3" BorderThickness="1" BorderBrush="#91A0B7" Background="#151921"/>
+              <Border CornerRadius="3" BorderThickness="1" IsVisible="{TemplateBinding IsPointerOver}"
+                      BorderBrush="{TemplateBinding Foreground}" Background="{TemplateBinding Background}"/>
+              <Border CornerRadius="3" IsVisible="{TemplateBinding IsChecked}" Background="{TemplateBinding Foreground}">
+                <Path Data="M 0,4 L 3,7 L 9,0" Stroke="#101C28" StrokeThickness="1.6"
+                      HorizontalAlignment="Center" VerticalAlignment="Center"/>
+              </Border>
+            </Grid>
+          </Grid>
+        </ControlTemplate>
+      </Setter>
+    </Style>
+    <Style Selector="CheckBox.block:disabled">
+      <Setter Property="Opacity" Value="0.45"/>
+    </Style>
+    <Style Selector="Button.choice">
+      <Setter Property="FontSize" Value="12"/>
+      <Setter Property="Padding" Value="9,4"/>
+      <Setter Property="MinHeight" Value="25"/>
+      <Setter Property="Background" Value="#283140"/>
+    </Style>
+  </UserControl.Styles>
+  <Grid RowDefinitions="45,55*,5,45*">
+    <Border Classes="panel" BorderThickness="0,0,0,1" Padding="16,0,12,0">
+      <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto,Auto,Auto" ColumnSpacing="10">
+        <TextBlock Classes="icon" Foreground="#E9BB80" Text="{x:Static nf:Oct.GitMerge}"/>
+        <TextBlock x:Name="FilePosition" Grid.Column="1" Classes="subtle"/>
+        <TextBlock x:Name="PathLabel" Grid.Column="2" Classes="title" TextTrimming="CharacterEllipsis"/>
+        <Button Grid.Column="3" x:Name="Progress" FontWeight="SemiBold"
+                Click="NextUnresolved" ToolTip.Tip="Jump to next unresolved conflict"/>
+        <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="2">
+          <Button x:Name="Previous" Click="PreviousConflict" ToolTip.Tip="Previous conflict">
+            <TextBlock Classes="icon" Text="{x:Static nf:Oct.ChevronUp}"/>
+          </Button>
+          <TextBlock x:Name="Position" Classes="subtle"/>
+          <Button x:Name="Next" Click="NextConflict" ToolTip.Tip="Next conflict">
+            <TextBlock Classes="icon" Text="{x:Static nf:Oct.ChevronDown}"/>
+          </Button>
+        </StackPanel>
+        <Button Grid.Column="5" x:Name="CancelButton" Click="Cancel" Content="Cancel"/>
+        <Button Grid.Column="6" x:Name="SaveButton" Click="Save" Classes="commit" Content="Save and stage"
+                Height="31" Padding="14,0" VerticalContentAlignment="Center" IsEnabled="False"/>
+      </Grid>
+    </Border>
+    <Grid Grid.Row="1" x:Name="Sources" ColumnDefinitions="*,4,*" MinHeight="130">
+      <Grid x:Name="IncomingPane" RowDefinitions="38,*" MinWidth="380">
+        <Border Background="#1C2A3F" BorderBrush="#334865" BorderThickness="0,0,0,1" Padding="16,0,10,0">
+          <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+            <TextBlock Classes="title" Foreground="#79B2FF" Text="Incoming"/>
+            <TextBlock x:Name="IncomingRef" Grid.Column="1" Classes="subtle" TextTrimming="CharacterEllipsis"/>
+            <TextBlock Classes="subtle" Grid.Column="2" x:Name="IncomingState"/>
+          </Grid>
+        </Border>
+        <Grid Grid.Row="1" ColumnDefinitions="30,48,*">
+          <Canvas x:Name="IncomingMarks" ClipToBounds="True" Background="#191F29"/>
+          <Canvas x:Name="IncomingNumbers" Grid.Column="1" ClipToBounds="True" Background="#151921"/>
+          <ae:TextEditor Grid.Column="2" x:Name="IncomingText" FontSize="13" FontFamily="Cascadia Mono,Consolas,DejaVu Sans Mono,monospace"
+                         IsReadOnly="True" Background="#151921" Foreground="#E0E5EE" Padding="0,7,0,7"
+                         HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto"/>
+        </Grid>
+      </Grid>
+      <GridSplitter Grid.Column="1" Background="#394354" ResizeDirection="Columns" ResizeBehavior="PreviousAndNext"
+                    HorizontalAlignment="Stretch" VerticalAlignment="Stretch" ToolTip.Tip="Resize sources"/>
+      <Grid x:Name="CurrentPane" Grid.Column="2" RowDefinitions="38,*" MinWidth="380">
+        <Border Background="#1B2C2B" BorderBrush="#335147" BorderThickness="0,0,0,1" Padding="16,0,10,0">
+          <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+            <TextBlock Classes="title" Foreground="#61D6A0" Text="Current"/>
+            <TextBlock x:Name="CurrentRef" Grid.Column="1" Classes="subtle" TextTrimming="CharacterEllipsis"/>
+            <TextBlock Classes="subtle" Grid.Column="2" x:Name="CurrentState"/>
+          </Grid>
+        </Border>
+        <Grid Grid.Row="1" ColumnDefinitions="30,48,*">
+          <Canvas x:Name="CurrentMarks" ClipToBounds="True" Background="#191F29"/>
+          <Canvas x:Name="CurrentNumbers" Grid.Column="1" ClipToBounds="True" Background="#151921"/>
+          <ae:TextEditor Grid.Column="2" x:Name="CurrentText" FontSize="13" FontFamily="Cascadia Mono,Consolas,DejaVu Sans Mono,monospace"
+                         IsReadOnly="True" Background="#151921" Foreground="#E0E5EE" Padding="0,7,0,7"
+                         HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto"/>
+        </Grid>
+      </Grid>
+    </Grid>
+    <GridSplitter Grid.Row="2" Background="#394354" ResizeDirection="Rows" ResizeBehavior="PreviousAndNext"
+                  HorizontalAlignment="Stretch" VerticalAlignment="Stretch" ToolTip.Tip="Resize result"/>
+    <Grid x:Name="ResultPane" Grid.Row="3" RowDefinitions="39,*" MinHeight="120">
+      <Border Classes="panel" BorderThickness="0,0,0,1" Padding="16,0">
+        <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="14">
+          <TextBlock Classes="title" Text="Result"/>
+          <TextBlock Grid.Column="1" x:Name="ResultHint" Classes="subtle" TextTrimming="CharacterEllipsis"/>
+          <StackPanel Grid.Column="2" x:Name="Choices" Orientation="Horizontal" Spacing="6">
+            <Button Classes="choice" x:Name="OmitButton" Content="Keep neither" Click="Omit" ToolTip.Tip="Remove both versions and mark this block resolved"/>
+            <Button Classes="choice" x:Name="ClearButton" Content="Clear" Click="ClearSelection" ToolTip.Tip="Reset this block to unresolved"/>
+          </StackPanel>
+          <StackPanel Grid.Column="2" x:Name="ConfirmControls" Orientation="Horizontal" Spacing="6" IsVisible="False">
+            <Button Classes="choice" x:Name="KeepEditButton" Content="Keep edit" Click="KeepEdit"/>
+            <Button Classes="choice" Foreground="#E9BB80" x:Name="ReplaceEditButton" Content="Replace edit" Click="ReplaceEdit"/>
+          </StackPanel>
+          <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="6">
+            <Button Classes="choice" x:Name="UndoButton" Content="Undo" Click="UndoEdit" ToolTip.Tip="Undo · Ctrl+Z"/>
+            <Button Classes="choice" x:Name="RedoButton" Content="Redo" Click="RedoEdit" ToolTip.Tip="Redo · Ctrl+Y"/>
+          </StackPanel>
+        </Grid>
+      </Border>
+      <ae:TextEditor Grid.Row="1" x:Name="Output" FontSize="13" FontFamily="Cascadia Mono,Consolas,DejaVu Sans Mono,monospace"
+                     ShowLineNumbers="True" LineNumbersMargin="0,0,9,0" LineNumbersForeground="#91A0B7" Background="#151921"
+                     Foreground="#E0E5EE" Padding="12,7" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto"/>
+    </Grid>
+  </Grid>
+</UserControl>

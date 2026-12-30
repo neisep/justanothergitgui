@@ -1,0 +1,186 @@
+import { ListView, LineEdit, Palette } from "std-widgets.slint";
+
+export struct FileItem { path: string, badge: string, id: int }
+export struct PatchRow { left: string, right: string, old: string, new: string, removed: bool, added: bool, header: bool }
+export struct Commit { hash: string, title: string, author: string, date: string }
+
+component Label inherits Text {
+    color: #dce3ee;
+    vertical-alignment: center;
+    overflow: elide;
+    font-size: 13px;
+}
+
+component Action inherits Rectangle {
+    in property <string> label;
+    callback clicked();
+    height: 30px;
+    width: 90px;
+    border-radius: 5px;
+    background: tap.pressed ? #375373 : tap.has-hover ? #30445e : #263447;
+    Label { text: root.label; color: #acd2ff; horizontal-alignment: center; }
+    tap := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
+component Files inherits Rectangle {
+    in property <string> heading;
+    in property <[FileItem]> files;
+    in property <int> selected;
+    callback choose(int);
+    public function reset() { list.content-y = 0px; }
+    Rectangle {
+        y: 0px; height: 36px;
+        background: #202633;
+        Label { x: 15px; width: parent.width - 80px; text: root.heading; font-weight: 600; }
+        Label { x: parent.width - 78px; width: 61px; text: root.files.length; horizontal-alignment: right; color: #9fb6d3; }
+    }
+    list := ListView {
+        y: 36px; height: parent.height - 36px;
+        for file in root.files : Rectangle {
+            height: 33px;
+            background: root.selected == file.id ? #233c5c : touch.has-hover ? #252f40 : #1b202b;
+            Rectangle { x: 0px; width: 3px; background: root.selected == file.id ? #79b2ff : transparent; }
+            Label { x: 17px; width: 16px; text: "▤"; color: #9baac0; }
+            Label { x: 39px; width: parent.width - 76px; text: file.path; }
+            Label { x: parent.width - 31px; width: 20px; text: file.badge; font-weight: 600;
+                color: file.badge == "A" ? #61d6a0 : file.badge == "M" ? #79b2ff : #ff9a94; }
+            touch := TouchArea { mouse-cursor: pointer; clicked => { root.choose(file.id); } }
+        }
+    }
+}
+
+component Code inherits Rectangle {
+    in property <string> number;
+    in property <string> value;
+    in property <bool> removed;
+    in property <bool> added;
+    in property <bool> header;
+    background: header ? #233c5c : removed ? #44242e : added ? #12382f : #151922;
+    clip: true;
+    Label { x: 4px; width: 46px; text: root.number; horizontal-alignment: right;
+        color: #8091a8; font-family: "DejaVu Sans Mono"; font-size: 12px; }
+    Label { x: root.header ? 14px : 63px; width: parent.width - self.x - 6px;
+        text: root.value; color: root.header ? #82baff : root.removed ? #ffc5c5 : root.added ? #a6eccd : #d5dce7;
+        font-family: "DejaVu Sans Mono"; font-size: 12px; }
+}
+
+export component Workspace inherits Window {
+    title: "Just Another Git GUI · Slint";
+    preferred-width: 1440px; preferred-height: 900px;
+    min-width: 840px; min-height: 560px;
+    background: #303744;
+    default-font-family: "DejaVu Sans";
+    default-font-size: 13px;
+    init => { Palette.color-scheme = ColorScheme.dark; }
+    in property <string> repository;
+    in property <string> branch;
+    in property <string> status: "Reading repository…";
+    in property <string> path;
+    in property <string> notice;
+    in property <int> selected: -1;
+    in property <bool> conflict;
+    in property <[FileItem]> pending;
+    in property <[FileItem]> staged;
+    in property <[PatchRow]> rows;
+    in property <[Commit]> commits;
+    in property <int> additions;
+    in property <int> removals;
+    in-out property <bool> split: true;
+    private property <bool> history-open: true;
+    private property <length> sidebar: clamp(238px, root.width * 0.21, 305px);
+    callback choose(int);
+    callback merge(bool);
+    callback refresh();
+    callback toggle();
+    callback filter(string);
+    out property <string> query: search.text;
+    public function reset-patch() { patch.content-y = 0px; }
+    public function reset-files() { changes.reset(); index-list.reset(); }
+
+    Rectangle {
+        y: 0px; height: 50px; background: #202633;
+        Rectangle { x: 20px; y: 17px; width: 16px; height: 16px; transform-rotation: 45deg;
+            border-radius: 3px; background: #f35a38;
+            Rectangle { x: 2px; y: 7px; width: 11px; height: 2px; background: #202633; }
+            Rectangle { x: 6px; y: 7px; width: 2px; height: 7px; background: #202633; }
+        }
+        Label { x: 54px; width: root.sidebar - 64px; text: root.repository; font-weight: 600; }
+        Rectangle { x: root.sidebar; y: 13px; width: 1px; height: 24px; background: #394453; }
+        Label { x: root.sidebar + 20px; width: parent.width - root.sidebar - 430px; text: "⑂   " + root.branch; }
+        Label { x: root.width - 393px; width: 160px; text: "SLINT   /   READ ONLY"; font-size: 11px; color: #9fb6d3; horizontal-alignment: right; }
+        Action { x: root.width - 218px; y: 10px; width: 106px; label: "Merge demo"; clicked => { root.merge(true); } }
+        Action { x: root.width - 104px; y: 10px; label: "↻  Refresh"; clicked => { root.refresh(); } }
+    }
+
+    Rectangle {
+        x: 0px; y: 51px; width: root.sidebar; height: root.height - 82px; background: #1b202b;
+        Label { x: 15px; y: 0px; height: 41px; text: "Source control"; font-weight: 600; }
+        search := LineEdit { x: 13px; y: 50px; width: parent.width - 26px; height: 34px;
+            placeholder-text: "Filter files…"; edited(text) => { root.filter(text); } }
+        changes := Files {
+            y: 97px; heading: "Changes"; files: root.pending; selected: root.selected;
+            height: min(36px + root.pending.length * 33px, parent.height - 133px - min(root.staged.length * 33px, (parent.height - 169px) / 2));
+            choose(id) => { root.choose(id); }
+        }
+        index-list := Files {
+            y: changes.y + changes.height; height: parent.height - self.y;
+            heading: "Staged"; files: root.staged; selected: root.selected;
+            choose(id) => { root.choose(id); }
+        }
+    }
+    Rectangle {
+        x: root.sidebar + 1px; y: 51px; width: root.width - self.x; height: root.height - 82px;
+        background: #151922;
+        Rectangle {
+            y: 0px; height: 44px; background: #1b202b;
+            Label { x: 16px; width: parent.width - 265px; text: root.path; font-weight: 600; }
+            if !root.conflict : Label { x: parent.width - 249px; width: 60px; text: "+" + root.additions; color: #61d6a0; horizontal-alignment: right; }
+            if !root.conflict : Label { x: parent.width - 180px; width: 62px; text: "−" + root.removals; color: #ff918c; }
+            if root.conflict : Action { x: parent.width - 246px; y: 7px; width: 134px; label: "Preview merge…"; clicked => { root.merge(false); } }
+            Action { x: parent.width - 104px; y: 7px; label: root.split ? "Unified" : "Split"; clicked => { root.toggle(); } }
+        }
+        patch := ListView {
+            y: 45px; height: history.y - self.y;
+            for row in root.rows : Rectangle {
+                height: row.header ? 30px : 22px;
+                Code {
+                    x: 0px; width: root.split && !row.header ? parent.width / 2 : parent.width;
+                    value: row.left; number: !root.split && row.old == "" ? row.new : row.old;
+                    removed: row.removed; added: !root.split && row.added; header: row.header;
+                }
+                if root.split && !row.header : Code {
+                    x: parent.width / 2 + 1px; width: parent.width - self.x;
+                    value: row.right; number: row.new; added: row.added;
+                }
+            }
+        }
+        if root.rows.length == 0 : Label { y: 45px; height: patch.height; width: parent.width;
+            horizontal-alignment: center; color: #9fb6d3; text: root.notice; }
+        history := Rectangle {
+            y: parent.height - self.height; height: root.history-open ? 184px : 41px;
+            background: #1b202b;
+            Rectangle { y: 0px; height: 1px; background: #303744; }
+            Label { x: 18px; y: 0px; height: 41px; text: (root.history-open ? "⌄" : "›") + "    Recent commits"; font-weight: 600; }
+            TouchArea { y: 0px; height: 41px; mouse-cursor: pointer; clicked => { root.history-open = !root.history-open; } }
+            if root.history-open : ListView {
+                y: 41px; height: parent.height - 41px;
+                for commit in root.commits : Rectangle {
+                    height: 32px;
+                    Rectangle { y: 0px; height: 1px; background: #303744; }
+                    Rectangle { x: 29px; width: 2px; background: #6181a8; }
+                    Rectangle { x: 24px; y: 10px; width: 12px; height: 12px; border-radius: 6px;
+                        background: #1b202b; border-color: #79b2ff; border-width: 2px; }
+                    Label { x: 55px; width: parent.width - 380px; text: commit.title; }
+                    Label { x: parent.width - 310px; width: 89px; text: commit.hash; color: #79b2ff; font-family: "DejaVu Sans Mono"; }
+                    Label { x: parent.width - 215px; width: 107px; text: commit.author; color: #9baac0; font-size: 12px; }
+                    Label { x: parent.width - 103px; width: 96px; text: commit.date; color: #9baac0; font-size: 12px; }
+                }
+            }
+        }
+    }
+    Rectangle {
+        y: root.height - 30px; height: 30px; background: #1b202b;
+        Label { x: 16px; width: root.sidebar - 24px; text: root.status; font-size: 12px; color: #9fb6d3; }
+        Label { x: root.sidebar + 16px; width: root.width - self.x - 16px; text: root.notice; font-size: 12px; color: #9fb6d3; }
+    }
+}
