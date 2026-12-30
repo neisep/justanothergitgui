@@ -5,12 +5,21 @@ namespace JustAnotherGitGui.Services;
 public interface IHistorySource
 {
     Task<GraphCommit[]> History(int skip, int count);
+    Task<bool> IsInHistory(string id);
     Task<Change[]> CommitFiles(string id);
     Task<string> ShowCommit(string id, string file, bool preview = false);
 }
 
 public sealed partial class Repository : IHistorySource
 {
+    public async Task<bool> IsInHistory(string id)
+    {
+        // An amended commit can still exist in the reflog but no longer appear in log --all.
+        if (!IsCommitId(id) || (await git.Execute(["rev-parse", "--verify", "--quiet", id + "^{commit}"],
+                differenceAllowed: true)).Length == 0) return false;
+        return (await git.Run("rev-list", "--max-count=1", id, "--not", "--all", "--")).Length == 0;
+    }
+
     public async Task<GraphCommit[]> History(int skip = 0, int count = 100)
     {
         var raw = await git.Run("log", "--all", "--topo-order", "--decorate=full", "--no-show-signature",
@@ -60,6 +69,6 @@ public sealed partial class Repository : IHistorySource
     }
 
     public Task<string> ShowCommit(string id, string file, bool preview = false) =>
-        ReadPatch(["show", "--format=", "--patch", "--root", "--diff-merges=first-parent", "--no-renames",
-            "--no-show-signature", "--no-notes", "--no-ext-diff", "--no-textconv", id, "--", file], preview);
+        TrackedPatch(["show", "--format=", "--patch", "--root", "--diff-merges=first-parent", "--no-renames",
+            "--no-show-signature", "--no-notes", "--no-ext-diff", "--no-textconv", id], file, preview);
 }

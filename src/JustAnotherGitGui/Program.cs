@@ -1,8 +1,12 @@
+using System.Runtime.InteropServices;
 using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
 using Avalonia.Media.Fonts;
 using Avalonia.Rendering.Composition;
+using Avalonia.Styling;
 using JustAnotherGitGui.Services;
 using JustAnotherGitGui.ViewModels;
 using JustAnotherGitGui.Views;
@@ -47,17 +51,55 @@ public partial class App : Application
     public override void Initialize() => AvaloniaXamlLoader.Load(this);
     public override void OnFrameworkInitializationCompleted()
     {
-        if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime { Args: ["--demo" or "--demo-history"] } demo)
+        if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
-            demo.MainWindow = new DemoWindow { DataContext = new DemoViewModel { FullHistory = demo.Args[0] == "--demo-history" } };
-        }
-        else if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
-        {
-            var vm = new MainViewModel(Storage.Default());
-            var main = new MainWindow { DataContext = vm };
-            main.Opened += async (_, _) => await vm.Start(desktop.Args?.FirstOrDefault());
-            desktop.MainWindow = main;
+            // Avalonia 12 applies the native dark title bar itself on Windows 11 and later.
+            if (OperatingSystem.IsWindowsVersionAtLeast(10, 0, 19041) &&
+                !OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000))
+                Window.WindowOpenedEvent.AddClassHandler<Window>(SetWindows10TitleBar);
+
+            Window window;
+            if (desktop.Args is ["--demo" or "--demo-history"])
+            {
+                var demo = new DemoViewModel { FullHistory = desktop.Args[0] == "--demo-history" };
+                window = new DemoWindow { DataContext = demo };
+            }
+            else
+            {
+                var vm = new MainViewModel(Storage.Default());
+                window = new MainWindow { DataContext = vm };
+                window.Opened += async (_, _) => await vm.Start(desktop.Args?.FirstOrDefault());
+            }
+            if (window.Screens.Primary is { } screen)
+            {
+                var area = screen.WorkingArea.Size.ToSize(screen.Scaling);
+                if (window.Width >= area.Width || window.Height >= area.Height)
+                {
+                    // Set usable restore bounds before maximizing. Leave room for the native frame.
+                    window.Width = Math.Clamp(Math.Floor(area.Width * 0.9), window.MinWidth, window.Width);
+                    window.Height = Math.Clamp(Math.Floor(area.Height * 0.9), window.MinHeight, window.Height);
+                    window.WindowState = WindowState.Maximized;
+                }
+            }
+            desktop.MainWindow = window;
         }
         base.OnFrameworkInitializationCompleted();
     }
+
+    private static void SetWindows10TitleBar(Window window, RoutedEventArgs args)
+    {
+        if (window.RequestedThemeVariant != ThemeVariant.Dark ||
+            window.TryGetPlatformHandle() is not { HandleDescriptor: "HWND" } handle)
+            return;
+
+        const int useImmersiveDarkMode = 20;
+        int enabled = 1;
+        var result = DwmSetWindowAttribute(handle.Handle, useImmersiveDarkMode, in enabled, sizeof(int));
+        if (result < 0)
+            System.Diagnostics.Trace.TraceWarning($"Windows declined dark title bar (0x{result:X8}).");
+    }
+
+    [DllImport("dwmapi.dll", ExactSpelling = true)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    private static extern int DwmSetWindowAttribute(nint window, int attribute, in int value, int size);
 }

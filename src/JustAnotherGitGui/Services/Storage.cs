@@ -13,6 +13,8 @@ internal partial class StorageJson : JsonSerializerContext;
 
 public sealed class Storage(string folder)
 {
+    public FailureLog Failures(string repository) => new(Path.Combine(folder, "dotnet", "failures"), repository);
+
     public static Storage Default()
     {
         var config = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData,
@@ -29,13 +31,16 @@ public sealed class Storage(string folder)
         if (!File.Exists(file)) return fallback;
         try
         {
-            var value = (T?)JsonSerializer.Deserialize(File.ReadAllText(file), typeof(T), StorageJson.Default);
+            // Windows readers must allow another instance to atomically replace the file.
+            using var input = File.Open(file, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
+            var value = (T?)JsonSerializer.Deserialize(input, typeof(T), StorageJson.Default);
             // Nullable annotations do not validate collection elements in JSON.
             if (value == null) throw new JsonException();
             var invalid = value switch
             {
                 Session session => session.OpenRepos == null || session.OpenRepos.Any(string.IsNullOrWhiteSpace),
-                Preferences settings => settings.CommitMessageCustomScopes.Any(string.IsNullOrWhiteSpace),
+                Preferences settings => settings.CommitMessageRuleset is not ("off" or "conventional_commits")
+                    || settings.CommitMessageCustomScopes.Any(string.IsNullOrWhiteSpace),
                 Metadata metadata => metadata.Repositories.Values.Any(map => map == null || map.Values.Any(info => info == null)),
                 _ => false
             };
@@ -45,6 +50,10 @@ public sealed class Storage(string folder)
         catch (JsonException error)
         {
             throw new InvalidDataException($"Invalid data in {file}. Repair the file and restart.", error);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            throw new InvalidDataException($"Cannot read {file}. Check file access and restart.", error);
         }
     }
 
@@ -61,15 +70,49 @@ public sealed class Storage(string folder)
         finally { File.Delete(temp); }
     }
 
-    public WorktreeInfo Info(string root, string key) =>
-        Read("worktree-metadata.json", new Metadata()).Repositories.GetValueOrDefault(root)?.GetValueOrDefault(key) ?? new();
+    private const string WorktreeFile = "worktree-metadata.json";
 
-    public void SaveInfo(string root, string key, WorktreeInfo? info)
+    // Rust canonicalizes Windows paths with a verbatim prefix, including UNC shares.
+    private static string MetadataKey(Metadata data, string root)
     {
-        var data = Read("worktree-metadata.json", new Metadata());
-        if (!data.Repositories.TryGetValue(root, out var map)) data.Repositories[root] = map = [];
-        if (info == null) map.Remove(key);
-        else map[key] = info;
-        Write("worktree-metadata.json", data);
+        if (!OperatingSystem.IsWindows() || data.Repositories.ContainsKey(root)) return root;
+        var legacy = root.StartsWith(@"\\") ? @"\\?\UNC\" + root[2..] : @"\\?\" + root;
+        return data.Repositories.Keys.FirstOrDefault(k => k.Equals(root, StringComparison.OrdinalIgnoreCase)
+            || k.Equals(legacy, StringComparison.OrdinalIgnoreCase)) ?? root;
+    }
+
+    internal Dictionary<string, WorktreeInfo> WorktreeEntries(string root)
+    {
+        var data = Read(WorktreeFile, new Metadata());
+        return data.Repositories.GetValueOrDefault(MetadataKey(data, root)) ?? [];
+    }
+
+    public WorktreeInfo Info(string root, string key) => WorktreeEntries(root).GetValueOrDefault(key)?.Normalized() ?? new();
+
+    public void SaveInfo(string root, string key, WorktreeInfo? info, WorktreeInfo? expected = null)
+    {
+        // All repositories share one file. Serialize the whole update across app instances.
+        using var gate = new Mutex("JustAnotherGitGui.WorktreeMetadata", new NamedWaitHandleOptions
+            { CurrentUserOnly = true, CurrentSessionOnly = false });
+        try
+        {
+            if (!gate.WaitOne(TimeSpan.FromSeconds(5)))
+                throw new InvalidOperationException("Worktree metadata is busy. Try saving again.");
+        }
+        catch (AbandonedMutexException) { } // We own the lock now. Read the last atomic write.
+        try
+        {
+            var data = Read(WorktreeFile, new Metadata());
+            root = MetadataKey(data, root);
+            if (!data.Repositories.TryGetValue(root, out var map)) data.Repositories[root] = map = [];
+            if (expected != null && (map.GetValueOrDefault(key)?.Normalized() ?? new()) != expected)
+                throw new InvalidOperationException("The worktree metadata changed. Review it before saving.");
+            var normalized = info?.Normalized();
+            if (normalized == null || normalized == new WorktreeInfo()) map.Remove(key);
+            else map[key] = normalized;
+            if (map.Count == 0) data.Repositories.Remove(root);
+            Write(WorktreeFile, data);
+        }
+        finally { gate.ReleaseMutex(); }
     }
 }

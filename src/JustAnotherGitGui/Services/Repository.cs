@@ -5,32 +5,65 @@ namespace JustAnotherGitGui.Services;
 
 public sealed partial class Repository(string path, CancellationToken token = default)
 {
-    private readonly GitCli git = new(path, token);
+    private readonly GitCli git = new(path, token, requireRoot: true);
     public string Root => git.DirectoryPath;
     public static async Task<string> FindRoot(string folder, CancellationToken token = default) =>
-        Path.GetFullPath((await new GitCli(folder, token).Run("rev-parse", "--show-toplevel")).TrimEnd('\r', '\n'));
+        (await Locate(new GitCli(folder, token), false)).Root;
+
+    internal static async Task<(string Root, string Admin)> Locate(GitCli cli, bool requireRoot)
+    {
+        var paths = (await cli.Run("rev-parse", "--absolute-git-dir", "--show-toplevel"))
+            .TrimEnd('\r', '\n').Split('\n');
+        if (paths.Length != 2) throw new InvalidOperationException("Could not verify the repository paths.");
+        var root = Path.GetFullPath(paths[1]);
+        if (requireRoot && !root.Equals(cli.DirectoryPath, Checkout.PathComparison))
+            throw new InvalidOperationException("Git is using a different worktree folder.");
+        return (root, Path.GetFullPath(paths[0].TrimEnd('\r')));
+    }
+
+    internal async Task CheckLocation(string expectedAdmin)
+    {
+        var (_, admin) = await Locate(git, true);
+        if (!admin.Equals(expectedAdmin, Checkout.PathComparison))
+            throw new InvalidOperationException("The Git directory changed. Close this tab and reopen the repository.");
+    }
 
     private static readonly string[] StatusArgs = ["status", "--branch", "--ahead-behind", "--porcelain=v2", "-z", "--no-renames", "-uall"];
     private Task<string> RawStatus() => git.Run(StatusArgs);
 
     public async Task<Snapshot> Status(Snapshot? previous = null)
     {
+        var state = await ReadState(previous).ConfigureAwait(false);
+        return state with { Outgoing = await CountOutgoing(state) };
+    }
+
+    private async Task<Snapshot> ReadState(Snapshot? previous = null)
+    {
         var state = await git.Execute(StatusArgs, output => Snapshot.Read(output, previous)).ConfigureAwait(false);
+        return await WithRepositoryState(state);
+    }
+
+    private async Task<Snapshot> WithRepositoryState(Snapshot state)
+    {
         // Choosing Current everywhere can leave a pending merge with a clean index.
         // A linked worktree has a .git file and its own per-worktree MERGE_HEAD.
         var gitDir = Path.Combine(Root, ".git");
         if (!Directory.Exists(gitDir))
             gitDir = (await git.Run("rev-parse", "--absolute-git-dir")).TrimEnd('\r', '\n');
+        var merge = Path.Combine(gitDir, "MERGE_HEAD");
+        var merging = File.Exists(merge);
         return state with
         {
-            MergeInProgress = File.Exists(Path.Combine(gitDir, "MERGE_HEAD")),
-            Outgoing = await CountOutgoing(state)
+            MergeInProgress = merging,
+            MergeHead = merging ? await File.ReadAllTextAsync(merge, token) : "",
+            // Porcelain also prints this sentinel for a real branch with that name.
+            IsDetached = state.Branch == "(detached)" && await HeadRef() == ""
         };
     }
 
     private async Task<int> CountOutgoing(Snapshot state)
     {
-        if (state.Head == "(initial)" || state.Branch == "(detached)") return 0;
+        if (state.Head == "(initial)" || state.IsDetached) return 0;
 
         // Push always targets the same branch name on origin, even with a different upstream.
         var destination = "origin/" + state.Branch;
@@ -38,12 +71,11 @@ public sealed partial class Repository(string path, CancellationToken token = de
         if (state.Upstream == destination && end > 1)
             return int.Parse(state.Tracking.AsSpan(1, end - 1));
 
-        if (!await HasOrigin()) return 0;
         var target = (await git.Execute(["rev-parse", "--verify", "--quiet", "refs/remotes/" + destination],
             differenceAllowed: true)).Trim();
-        // On a new branch, exclude shared history already published on origin.
+        // A branch without a remote tip may still share history with published branches.
         return int.Parse(target.Length == 0
-            ? await git.Run("rev-list", "--count", state.Head, "--not", "--remotes=origin", "--")
+            ? await git.Run("rev-list", "--count", state.Head, "--not", "--remotes", "--")
             : await git.Run("rev-list", "--count", $"{target}..{state.Head}", "--"));
     }
 
@@ -61,73 +93,116 @@ public sealed partial class Repository(string path, CancellationToken token = de
             // including conflict markers, against the current commit in both views.
             if (change.Code == 'U') args.Add("HEAD");
             else if (change.Staged) args.Add("--cached");
-            args.AddRange(["--", change.Path]);
+            return TrackedPatch([.. args], change.Path, preview);
         }
-        return ReadPatch([.. args], preview, differenceAllowed: change.Code == '?');
+        return ReadPatch([.. args], preview, differenceAllowed: true);
     }
 
-    private Task<string> ReadPatch(string[] args, bool preview, bool differenceAllowed = false) =>
-        preview ? git.Execute(args, PatchRow.ReadPreview, differenceAllowed) : git.Execute(args, differenceAllowed);
+    // A literal pathspec still matches descendants when a file becomes a directory.
+    private Task<string> TrackedPatch(string[] args, string file, bool preview) =>
+        ReadPatch(["--no-literal-pathspecs", .. args, "--", ":(literal)" + file,
+            ":(exclude,literal)" + file + "/"], preview);
 
-    public Task Stage(params string[] files) => git.Run(["add", "-A", "--", .. files]);
-    public Task Unstage(params string[] files) => git.Run(["reset", "-q", "--", .. files]);
+    private Task<string> ReadPatch(string[] args, bool preview, bool differenceAllowed = false) =>
+        git.Execute<string>(args, preview ? PatchRow.ReadPreview : reader => reader.ReadToEndAsync(),
+            differenceAllowed, patch: true);
+
+    public Task Stage(params string[] files) => UpdateIndex(true, files);
+    public Task Unstage(params string[] files) => UpdateIndex(false, files);
+
+    private async Task UpdateIndex(bool stage, string[] files)
+    {
+        if (files.Any(path => string.IsNullOrEmpty(path) || path.Contains('\0')))
+            throw new ArgumentException("Expected literal file names.", nameof(files));
+        var selected = files.ToHashSet(StringComparer.Ordinal);
+        var parents = selected.SelectMany(Ancestors).ToHashSet(StringComparer.Ordinal);
+        // Updating a path can evict an index entry above or below it. Recheck the
+        // complete selection, including paths hidden by a UI filter, before writing.
+        foreach (var change in Snapshot.Parse(await RawStatus()).Changes)
+        {
+            if (selected.Count == 0 || selected.Contains(change.Path))
+            {
+                if (change.IsConflict)
+                    throw new InvalidOperationException("Resolve conflicts in the merge editor before changing these files.");
+            }
+            else if ((change.IsConflict || change.Staged != stage) &&
+                     (parents.Contains(change.Path) || Ancestors(change.Path).Any(selected.Contains)))
+                throw new InvalidOperationException($"This also affects {change.Path}. Review and select all affected files.");
+        }
+
+        string[] command = stage ? ["add", "-A"] : ["reset", "-q"];
+        if (selected.Count == 0) await git.Run([.. command, "--"]);
+        else await git.Execute([.. command, "--pathspec-from-file=-", "--pathspec-file-nul"],
+            input: string.Join('\0', selected) + '\0');
+    }
+
+    private static IEnumerable<string> Ancestors(string file)
+    {
+        for (int i = file.IndexOf('/'); i >= 0; i = file.IndexOf('/', i + 1))
+            yield return file[..i];
+    }
+
+    private const string ConventionalPrefix = @"^(build|chore|ci|docs|feat|fix|perf|refactor|style|test|revert)(\([^)]+\))?!?: ";
+
+    public static string ApplyPrefix(string summary, string prefix)
+    {
+        var text = summary.TrimStart();
+        return prefix.StartsWith(text, StringComparison.Ordinal)
+            ? prefix
+            : prefix + Regex.Replace(text, ConventionalPrefix, "").TrimStart();
+    }
 
     public static void ValidateMessage(string summary, bool conventional)
     {
         if (string.IsNullOrWhiteSpace(summary) || summary.Contains('\n') || summary.Contains('\r'))
             throw new ArgumentException("Enter a one-line commit summary.");
-        if (conventional && !Regex.IsMatch(summary, @"^(build|chore|ci|docs|feat|fix|perf|refactor|style|test|revert)(\([^)]+\))?!?: \S.*$"))
+        if (conventional && !Regex.IsMatch(summary, ConventionalPrefix + @"\S.*$"))
             throw new ArgumentException("Use a Conventional Commit, e.g. feat(ui): add filter.");
     }
 
-    public sealed record CommitReview(Snapshot State, string Index);
-
-    // Include staged object IDs and modes, even if a different edit was staged at the same path.
-    private Task<string> StagedIndex() =>
-        git.Run("diff", "--cached", "--raw", "--no-abbrev", "--no-renames", "-z", "--");
-
-    public async Task<CommitReview?> ReviewMainCommit(Snapshot state)
+    internal async Task CheckCommit(Snapshot expected)
     {
-        // An external checkout must not bypass the warning. Other branches only need this cheap check.
-        var expected = state.Branch == "(detached)" ? "" : "refs/heads/" + state.Branch;
-        if (await HeadRef() != expected)
-            throw new InvalidOperationException("The active branch changed. Review it before committing.");
-        return state.Branch is "main" or "master" ? new(state, await StagedIndex()) : null;
-    }
-
-    private async Task CheckCommit(CommitReview review, string? newBranch = null)
-    {
-        await CheckWorkspace(newBranch == null ? review.State : review.State with { Branch = newBranch });
-        if (await StagedIndex() != review.Index)
+        var current = await ReadState(expected);
+        if (current.Branch != expected.Branch || current.IsDetached != expected.IsDetached)
+            throw new InvalidOperationException("The workspace changed because the active branch changed. Review it before committing.");
+        if (current.Head != expected.Head || current.MergeInProgress != expected.MergeInProgress ||
+            current.MergeHead != expected.MergeHead || current.Changes.Any(c => c.IsConflict))
+            throw new InvalidOperationException("The workspace changed. Check the latest commit and merge state before committing.");
+        if (current.StagedIndex != expected.StagedIndex)
             throw new InvalidOperationException("The index changed. Review the staged files before committing.");
     }
 
-    public async Task Commit(string summary, string body, bool conventional, CommitReview? review = null, string? newBranch = null)
+    public async Task Commit(string summary, string body, bool conventional, Snapshot? expected = null, string? newBranch = null)
     {
         ValidateMessage(summary, conventional);
-        if (review != null) await CheckCommit(review);
+        if (expected != null) await CheckCommit(expected);
         if (newBranch != null)
         {
-            ArgumentNullException.ThrowIfNull(review);
+            ArgumentNullException.ThrowIfNull(expected);
             await CreateBranch(newBranch);
-            await CheckCommit(review, newBranch);
+            await CheckCommit(expected with { Branch = newBranch, IsDetached = false });
         }
         if (string.IsNullOrWhiteSpace(body)) await git.Run("commit", "-m", summary);
         else await git.Run("commit", "-m", summary, "-m", body);
     }
 
-    public async Task Undo(string expectedHead)
+    public async Task Undo(string expectedHead, string? expectedBranch = null)
     {
-        var state = await Status();
-        if (state.Branch == "(detached)" || state.Head != expectedHead || state.Head == "(initial)"
-            || state.Changes.Any(c => c.Code == 'U'))
+        var state = await ReadState();
+        if (state.IsDetached || state.Head != expectedHead || state.Head == "(initial)" ||
+            expectedBranch != null && state.Branch != expectedBranch)
             throw new InvalidOperationException("Cannot undo this HEAD. Refresh and check the branch.");
+        if (state.MergeInProgress || state.Changes.Any(c => c.IsConflict))
+            throw new InvalidOperationException("Finish or abort the merge before undoing a commit.");
         await RequireUnpublished(state.Head);
-        var ids = (await git.Run("rev-list", "--parents", "-1", "HEAD")).Trim().Split(' ');
+        var ids = (await git.Run("--no-replace-objects", "rev-list", "--parents", "-1", state.Head, "--")).Trim().Split(' ');
+        // Move only the confirmed ref if its tip is unchanged. Preserve soft reset's recovery point.
+        var branch = "refs/heads/" + state.Branch;
         if (ids.Length == 1)
-            await git.Run("update-ref", "-d", "refs/heads/" + state.Branch, expectedHead);
+            await git.Run("update-ref", "--no-deref", "-d", branch, expectedHead);
         else
-            await git.Run("reset", "--soft", ids[1]);
+            await git.Execute(["update-ref", "--no-deref", "-m", "undo: move to first parent", "--stdin"],
+                input: $"update ORIG_HEAD {expectedHead}\nupdate {branch} {ids[1]} {expectedHead}\n");
     }
 
     private string CheckedPath(string relativePath)
@@ -149,14 +224,16 @@ public sealed partial class Repository(string path, CancellationToken token = de
     public async Task<ChangeReview> ReviewChanges()
     {
         var raw = await RawStatus();
-        var state = Snapshot.Parse(raw);
+        var state = await WithRepositoryState(Snapshot.Parse(raw));
         return new(Root, state, raw, await ChangedContents(state));
     }
 
     public async Task<Snapshot> VerifyChanges(ChangeReview review)
     {
         var current = await ReviewChanges();
-        if (current.Root != review.Root || current.Status != review.Status || !current.Contents.SequenceEqual(review.Contents))
+        if (current.Root != review.Root || current.Status != review.Status ||
+            current.State.IsDetached != review.State.IsDetached || current.State.MergeInProgress != review.State.MergeInProgress ||
+            current.State.MergeHead != review.State.MergeHead || !current.Contents.SequenceEqual(review.Contents))
             throw new InvalidOperationException("The workspace changed. Review the files again.");
         return current.State;
     }

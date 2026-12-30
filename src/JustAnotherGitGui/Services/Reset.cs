@@ -10,7 +10,7 @@ public sealed partial class Repository
     public async Task<ResetPreview> PrepareReset(string branch, string? auth = null)
     {
         var current = await Status();
-        if (branch != current.Branch || branch == "(detached)" || current.Head == "(initial)")
+        if (branch != current.Branch || current.IsDetached || current.Head == "(initial)")
             throw new InvalidOperationException("Select a local branch with a commit before resetting.");
 
         if (!await HasOrigin()) throw new InvalidOperationException("Add origin before resetting.");
@@ -23,7 +23,7 @@ public sealed partial class Repository
         var count = int.Parse(await git.Run("rev-list", "--count", $"{target}..{current.Head}", "--"));
         var review = await ReviewChanges();
         var state = review.State;
-        if (state.Branch != branch || state.Head != current.Head)
+        if (state.IsDetached || state.Branch != branch || state.Head != current.Head)
             throw new InvalidOperationException("The branch changed while fetching. Review it before resetting.");
         var tracked = state.Changes.Where(c => c.Code != '?').Select(c => c.Path).Distinct().Count();
         return new(branch, target, count, tracked, UntrackedFiles(state).Count(), review);

@@ -1,3 +1,5 @@
+using System.Text;
+
 namespace JustAnotherGitGui.Models;
 
 public sealed record Change(string Path, char Code, bool Staged) : IFileRow
@@ -7,6 +9,7 @@ public sealed record Change(string Path, char Code, bool Staged) : IFileRow
     public string Name => System.IO.Path.GetFileName(Path.TrimEnd('/'));
     public string Folder => System.IO.Path.GetDirectoryName(Path.TrimEnd('/')) ?? "";
     public bool IsNew => Code is 'A' or '?';
+    public bool CanSplit => !IsNew && Code != 'D';
     public string DiscardLabel => IsNew ? "Delete file…" : "Discard changes…";
     public bool CanToggle => !Path.EndsWith('/');
     public bool IsConflict => Code == 'U';
@@ -23,7 +26,10 @@ public sealed record Snapshot(string Branch, string Head, string Tracking, List<
 {
     public string Upstream { get; init; } = "";
     public int Outgoing { get; init; }
+    public bool IsDetached { get; init; }
     public bool MergeInProgress { get; init; }
+    public string MergeHead { get; init; } = "";
+    internal string StagedIndex { get; init; } = "";
 
     public static Snapshot Parse(string raw)
     {
@@ -34,7 +40,7 @@ public sealed record Snapshot(string Branch, string Head, string Tracking, List<
 
     internal static async Task<Snapshot> Read(StreamReader output, Snapshot? previous)
     {
-        var reader = new StatusReader(previous?.Changes ?? []);
+        var reader = new StatusReader(previous?.Changes ?? [], previousIndex: previous?.StagedIndex ?? "");
         // Only carry the last incomplete NUL-delimited record across reads.
         var buffer = new char[16_384];
         int used = 0;
@@ -57,13 +63,31 @@ public sealed record Snapshot(string Branch, string Head, string Tracking, List<
         return reader.Finish();
     }
 
-    private sealed class StatusReader(List<Change> previous, List<Change>? files = null)
+    private sealed class StatusReader(List<Change> previous, List<Change>? files = null, string previousIndex = "")
     {
         private string branch = "", head = "", tracking = "", upstream = "";
         private int next;
+        private StringBuilder? staged;
+        private int unchanged;
 
         public Snapshot Finish() => new(branch, head, tracking, files ??
-            (next == previous.Count ? previous : previous.GetRange(0, next))) { Upstream = upstream };
+            (next == previous.Count ? previous : previous.GetRange(0, next)))
+        {
+            Upstream = upstream,
+            StagedIndex = staged?.ToString() ?? previousIndex[..unchanged]
+        };
+
+        // Keep the exact index entries displayed at refresh, reusing the previous string until a byte changes.
+        private void AppendIndex(ReadOnlySpan<char> value)
+        {
+            if (staged == null && previousIndex.AsSpan(unchanged).StartsWith(value, StringComparison.Ordinal))
+            {
+                unchanged += value.Length;
+                return;
+            }
+            staged ??= new StringBuilder().Append(previousIndex.AsSpan(0, unchanged));
+            staged.Append(value);
+        }
 
         private bool Matches(int index, ReadOnlySpan<char> path, char code, bool staged) =>
             index < previous.Count && previous[index].Code == code &&
@@ -123,7 +147,14 @@ public sealed record Snapshot(string Branch, string Head, string Tracking, List<
                 else
                 {
                     var xy = entry[fields[1]];
-                    if (xy[0] != '.') Add(path, xy[0], true);
+                    if (xy[0] != '.')
+                    {
+                        // Porcelain v2: mI, hI and the literal path, independent of worktree-only edits.
+                        AppendIndex(entry[fields[4].Start..fields[5].Start]);
+                        AppendIndex(entry[fields[7].Start..]);
+                        AppendIndex("\0");
+                        Add(path, xy[0], true);
+                    }
                     if (xy[1] != '.') Add(path, xy[1], false);
                 }
             }

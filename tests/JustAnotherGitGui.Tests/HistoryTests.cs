@@ -8,6 +8,34 @@ namespace JustAnotherGitGui.Tests;
 public sealed class HistoryTests
 {
     [Fact]
+    public async Task MissingSelectionAfterAmendKeepsLongHistoryPaged()
+    {
+        using var box = new Sandbox();
+        await box.Init();
+        var commits = Enumerable.Range(1, 150).Select(i =>
+            $"commit refs/heads/main\ncommitter Test <test@example.invalid> {1500000000 + i} +0000\ndata 4\nstep\n\n");
+        await box.Git.Execute(["fast-import", "--quiet"], input: string.Concat(commits));
+        var old = (await box.Repo.Status()).Head;
+        var first = (await box.Git.Run("rev-list", "--max-parents=0", "HEAD")).Trim();
+        await box.Git.Run("commit", "--allow-empty", "--amend", "-m", "replacement");
+        Assert.False(await box.Repo.IsInHistory(old));
+        Assert.True(await box.Repo.IsInHistory(first));
+        var vm = new MainViewModel(box.Storage);
+        await vm.Start(box.Root);
+        vm.Inspect(old);
+        await WaitUntil(() => vm.Graph.Message != "Loading history…");
+        Assert.Null(vm.Graph.SelectedCommit);
+        Assert.Contains("no longer in history", vm.Graph.Message);
+        Assert.True(vm.Graph.HasMore);
+        Assert.Equal(100, vm.Graph.Commits.Count);
+        vm.Graph.Show(ct => new Repository(box.Root, ct), first);
+        await WaitUntil(() => vm.Graph.SelectedCommit != null);
+        Assert.Equal(first, vm.Graph.SelectedCommit!.Commit.Info.Hash);
+        Assert.Equal(150, vm.Graph.Commits.Count);
+        vm.Close();
+    }
+
+    [Fact]
     public async Task MergeListsRefsAndComparesWithFirstParent()
     {
         using var box = new Sandbox();

@@ -52,7 +52,7 @@ public partial class DemoWindow : Window
 
     private void ShowDiff()
     {
-        Diff.Content = Model.Selected is { } file ? DemoPatch.Render(file.Patch, Model.Split) : null;
+        Diff.Content = Model.Selected is { } file ? DemoPatch.Render(file, Model.Split) : null;
         Diff.Offset = default;
     }
 

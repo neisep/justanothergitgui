@@ -10,7 +10,7 @@ Open [the interactive reference](index.html) locally in a browser. It opens dire
 - Keep the left pane for filtering, Changes and Staged. The file list scrolls above a pinned summary, optional description, staged count and branch-specific commit button.
 - Give the right pane to the diff. Start in Split, align old and new lines, highlight syntax and changes, and offer Unified and focus modes.
 - Put Recent commits below the diff. Collapse it to its heading or use All history to fill the right pane. Keep the file selection and draft available when returning.
-- Omit the vertical icon rail, separate right-hand commit column, agent controls and worktree controls. The comparison bar and Local demo label belong only to the prototype.
+- Omit the vertical icon rail and separate right-hand commit column. Keep worktrees and agent details in [dialogs under More actions](../../README.md#worktrees-and-review). The comparison bar and Local demo label belong only to the prototype.
 
 ## Run the Git client
 
@@ -20,9 +20,11 @@ The client restores your last session. When no repository is open, the [start pa
 
 Use the plus and minus buttons to stage and unstage files. The filter narrows bulk staging actions. Commit always includes the entire index, including staged files hidden by a filter. The preview displays up to 12,000 rows with basic keyword and string highlighting.
 
+New and deleted files fill the entire diff pane with one set of line numbers. Select a modified file to return to your previous **Split** or **Unified** view. The same rule applies in **All history**.
+
 **Recent commits** follows the current HEAD. Click a commit to inspect it in **All history**, or open the graph directly from the panel header. The graph includes local branches, remote-tracking branches and tags. Hover over a row to see its references, full hash and commit message. **Load older commits** adds up to 100 rows. Refresh if the page boundary changes.
 
-Select a changed file below the graph to view its unified or split diff. Merge commits are compared with their first parent. Drag the divider to resize the panes. **Back to diff** restores the working view with its file selection and draft.
+Select a changed file below the graph to view its diff. Merge commits are compared with their first parent. Drag the divider to resize the panes. **Back to diff** restores the working view with its file selection and draft.
 
 ## Sign in to GitHub
 

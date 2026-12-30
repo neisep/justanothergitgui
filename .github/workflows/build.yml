@@ -1,0 +1,89 @@
+name: Desktop
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-22.04
+            rid: linux-x64
+            package: JustAnotherGitGui-linux-x64.tar.gz
+          - os: windows-2022
+            rid: win-x64
+            package: JustAnotherGitGui-win-x64.zip
+            installer: JustAnotherGitGui-win-x64-Setup.exe
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - name: Install Linux build and display dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang zlib1g-dev libx11-xcb1 libice6 libsm6 libfontconfig1 libxkbcommon-x11-0 xvfb xauth x11-utils
+      - name: Run unit, Git integration and headless window tests
+        run: dotnet test -c Release
+      - name: Package Linux Native AOT client
+        if: runner.os == 'Linux'
+        run: |
+          dotnet publish src/JustAnotherGitGui -c Release -r linux-x64 -p:PublishAot=true -o publish
+          tar -czf ${{ matrix.package }} --exclude='*.dbg' --exclude='*.pdb' -C publish .
+      - name: Package self-contained Windows client
+        if: runner.os == 'Windows'
+        run: |
+          # Avoid embedding the builder's absolute PDB path in the client.
+          dotnet publish src/JustAnotherGitGui -c Release -r win-x64 --self-contained true -p:DebugType=none -o publish
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          # Explorer can show an empty ZIP when every entry starts with "./".
+          $items = Get-ChildItem publish -Name
+          & "$env:SystemRoot\System32\tar.exe" -a -cf ${{ matrix.package }} '--exclude=*.pdb' -C publish $items
+      - name: Build the per-user Windows installer from the portable ZIP
+        if: runner.os == 'Windows'
+        run: |
+          $env:PATH += ";${env:ProgramFiles(x86)}\NSIS"
+          dotnet run --file packaging/windows/BuildInstaller.cs -- ${{ matrix.package }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.rid }}
+          path: |
+            ${{ matrix.package }}
+            ${{ matrix.installer }}
+          if-no-files-found: error
+          compression-level: 0
+      - uses: actions/download-artifact@v8
+        with:
+          name: ${{ matrix.rid }}
+          path: downloaded
+      - name: Check Linux startup from the downloaded archive
+        if: runner.os == 'Linux'
+        run: |
+          mkdir extracted
+          tar -xzf downloaded/${{ matrix.package }} -C extracted
+          xvfb-run -a -s '-screen 0 1600x1200x24' bash .github/smoke-linux.sh extracted/JustAnotherGitGui
+      - name: Check Windows startup from the downloaded archive
+        if: runner.os == 'Windows'
+        run: |
+          $zip = 'downloaded/${{ matrix.package }}'
+          $entries = & "$env:SystemRoot\System32\tar.exe" -tf $zip
+          if ($LASTEXITCODE -or $entries -cnotcontains 'JustAnotherGitGui.exe') {
+            throw 'The downloaded ZIP must contain JustAnotherGitGui.exe at its root.'
+          }
+          Expand-Archive $zip extracted
+          ./.github/smoke-windows.ps1 extracted/JustAnotherGitGui.exe
+      - name: Install, update, start and uninstall the downloaded Windows client
+        if: runner.os == 'Windows'
+        run: ./.github/smoke-installer.ps1 downloaded/${{ matrix.installer }} extracted

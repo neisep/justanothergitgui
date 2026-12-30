@@ -6,13 +6,20 @@ using JustAnotherGitGui.Services;
 
 namespace JustAnotherGitGui.ViewModels;
 
-public sealed class Tab(string path)
+public sealed class Tab(string path, string gitDirectory)
 {
     public string Path { get; } = path;
     public string Name => System.IO.Path.GetFileName(Path);
     public string Summary { get; set; } = "";
     public string Body { get; set; } = "";
     public Change? Selected { get; set; }
+
+    internal async Task<Repository> CheckedRepository(CancellationToken token)
+    {
+        var repo = new Repository(Path, token);
+        await repo.CheckLocation(gitDirectory);
+        return repo;
+    }
 }
 
 public sealed partial class MainViewModel(Storage storage, IAccountStore? accounts = null) : ObservableObject
@@ -28,8 +35,10 @@ public sealed partial class MainViewModel(Storage storage, IAccountStore? accoun
     public Snapshot State { get; private set; } = new("", "", "", []);
     private CancellationTokenSource? operation;
     private CancellationTokenSource? preview;
+    private bool selectingForRefresh;
     private string patch = "";
     private bool canSave;
+    private string? settingsError;
     public string Root => Active?.Path ?? "";
     public bool HasRepo => Active != null;
     public string RepositoryName => Active?.Name ?? "Open repository…";
@@ -40,7 +49,14 @@ public sealed partial class MainViewModel(Storage storage, IAccountStore? accoun
     private bool hasConflicts;
     public Change[] Pending { get; private set; } = [];
     public Change[] Staged { get; private set; } = [];
+    public bool CanStage => Pending.Any(c => c.CanToggle && !c.IsConflict);
+    public bool CanUnstage => Staged.Any(c => c.CanToggle && !c.IsConflict);
+    public string PendingCount => VisibleCount(Pending.Length, allPending.Length);
+    public string IndexCount => VisibleCount(Staged.Length, allStaged.Length);
+    private static string VisibleCount(int count, int total) => count == total ? count.ToString() : $"{count}/{total}";
     public string StagedCount => $"{allStaged.Length} staged";
+    public string CommitCount => Staged.Length == allStaged.Length ? StagedCount
+        : $"{StagedCount} · {allStaged.Length - Staged.Length} hidden";
     public string Status => $"{allPending.Length} changed  ·  {StagedCount}";
     public bool HasSelection => Selected != null;
     public string EmptyMessage => State.Changes.Count > 0 ? "No matching files"
@@ -48,8 +64,16 @@ public sealed partial class MainViewModel(Storage storage, IAccountStore? accoun
     public bool Conflict => Selected?.Code == 'U';
     public string Added => "+" + Rows.Count(row => row.Added);
     public string Removed => "−" + Rows.Count(row => row.Deleted);
-    public bool CanCommit => HasRepo && !Busy && !string.IsNullOrWhiteSpace(Summary)
-        && (State.MergeInProgress || allStaged.Length > 0) && !hasConflicts;
+    private string? CommitBlocker => !HasRepo ? "Open a repository first."
+        : Busy ? "Wait for the current operation to finish."
+        : hasConflicts ? "Resolve and save all conflicted files first."
+        : !State.MergeInProgress && allStaged.Length == 0 ? "Stage files to include in this commit."
+        : string.IsNullOrWhiteSpace(Summary) ? "Enter a commit summary."
+        : null;
+    public bool CanCommit => CommitBlocker == null;
+    public string CommitHint => CommitBlocker ?? (Staged.Length < allStaged.Length
+        ? "Commit all staged files, including those hidden by the filter (Ctrl+Enter)."
+        : "Commit staged changes (Ctrl+Enter).");
     public ObservableCollection<CommitInfo> History { get; } = [];
     private const int PageSize = 100;
     [ObservableProperty] public partial bool HasMore { get; set; }
@@ -123,6 +147,7 @@ public sealed partial class MainViewModel(Storage storage, IAccountStore? accoun
     [ObservableProperty] public partial Change? Selected { get; set; }
     [ObservableProperty] public partial bool Split { get; set; } = true;
     [ObservableProperty] public partial bool Wrap { get; set; }
+    [ObservableProperty] public partial bool ShowPatchMetadata { get; set; }
     [ObservableProperty] public partial PatchRow[] Rows { get; set; } = [];
 
     private Change[] Filtered(Change[] files, Change[] previous)
@@ -133,11 +158,16 @@ public sealed partial class MainViewModel(Storage storage, IAccountStore? accoun
         return visible.AsSpan().SequenceEqual(previous) ? previous : visible;
     }
 
-    partial void OnBusyChanged(bool value) => CommitCommand.NotifyCanExecuteChanged();
+    partial void OnBusyChanged(bool value) => UpdateCommit();
+    private void UpdateCommit()
+    {
+        CommitCommand.NotifyCanExecuteChanged();
+        OnPropertyChanged(nameof(CommitHint));
+    }
     partial void OnSummaryChanged(string value)
     {
         if (Active != null) Active.Summary = value;
-        CommitCommand.NotifyCanExecuteChanged();
+        UpdateCommit();
     }
     partial void OnBodyChanged(string value) { if (Active != null) Active.Body = value; }
     partial void OnFilterChanged(string value)
@@ -154,12 +184,13 @@ public sealed partial class MainViewModel(Storage storage, IAccountStore? accoun
         OnPropertyChanged(nameof(Removed));
     }
     partial void OnSplitChanged(bool value) => Render();
+    partial void OnShowPatchMetadataChanged(bool value) => Render();
     partial void OnSelectedChanged(Change? value)
     {
         if (Active != null) Active.Selected = value;
         OnPropertyChanged(nameof(HasSelection));
         OnPropertyChanged(nameof(Conflict));
-        _ = Preview(value);
+        if (!selectingForRefresh) _ = Preview(value);
     }
 
     private void UpdateVisibleFiles()
@@ -168,6 +199,12 @@ public sealed partial class MainViewModel(Storage storage, IAccountStore? accoun
         Staged = Filtered(allStaged, Staged);
         OnPropertyChanged(nameof(Pending));
         OnPropertyChanged(nameof(Staged));
+        OnPropertyChanged(nameof(CanStage));
+        OnPropertyChanged(nameof(CanUnstage));
+        OnPropertyChanged(nameof(PendingCount));
+        OnPropertyChanged(nameof(IndexCount));
+        OnPropertyChanged(nameof(CommitCount));
+        OnPropertyChanged(nameof(CommitHint));
     }
 
     private void SetState(Snapshot state)
@@ -186,9 +223,10 @@ public sealed partial class MainViewModel(Storage storage, IAccountStore? accoun
         foreach (var name in new[] { nameof(State), nameof(Status), nameof(StagedCount),
                      nameof(Tracking), nameof(EmptyMessage), nameof(Branch), nameof(Prefixes), nameof(Conventional) })
             OnPropertyChanged(name);
+        UpdateCommit();
     }
 
-    private void Render() => (Rows, PreviewNotice) = PatchRow.Preview(patch, Split);
+    private void Render() => (Rows, PreviewNotice) = PatchRow.Preview(patch, Split, ShowPatchMetadata);
 
     private void ClearPreview(string notice = "")
     {
@@ -197,7 +235,7 @@ public sealed partial class MainViewModel(Storage storage, IAccountStore? accoun
         PreviewNotice = notice;
     }
 
-    private async Task Preview(Change? file, bool refresh = false)
+    private async Task Preview(Change? file, bool refresh = false, CancellationToken token = default)
     {
         preview?.Cancel();
         preview = null;
@@ -206,7 +244,7 @@ public sealed partial class MainViewModel(Storage storage, IAccountStore? accoun
             ClearPreview();
             return;
         }
-        using var source = new CancellationTokenSource();
+        using var source = CancellationTokenSource.CreateLinkedTokenSource(token);
         preview = source;
         try
         {
@@ -224,34 +262,52 @@ public sealed partial class MainViewModel(Storage storage, IAccountStore? accoun
         {
             if (!source.IsCancellationRequested) ClearPreview(ex.Message);
         }
-        finally { if (preview == source) preview = null; }
+        finally
+        {
+            if (preview == source)
+            {
+                preview = null;
+                if (token.IsCancellationRequested) ClearPreview("Preview cancelled. Refresh to reload.");
+            }
+        }
     }
 
     public void Report(string message, bool error = false)
     {
+        if (GitHubAccount?.Token is { Length: > 0 } token)
+            message = message.Replace(token, "[redacted]", StringComparison.Ordinal);
+        if (error) message = FailureLog.Redact(message);
         Failed = error;
         Message = message;
         Log.Insert(0, $"{DateTime.Now:T}  {message}");
         if (Log.Count > 250) Log.RemoveAt(Log.Count - 1);
     }
 
-    public async Task Run(string label, Func<CancellationToken, Task> work, bool refresh = true)
+    public async Task Run(string label, Func<CancellationToken, Task> work, bool refresh = true, bool reportProgress = true)
     {
         if (Busy) return;
         using var source = new CancellationTokenSource();
         operation = source;
         Busy = true;
         var progress = label + "…";
-        Report(progress);
+        if (reportProgress) Report(progress);
         try
         {
             await work(source.Token);
             if (refresh && HasRepo) await Refresh(source.Token);
-            if (Message == progress) Report(label + " completed");
+            if (reportProgress && Message == progress) Report(label + " completed");
         }
         catch (Exception error)
         {
             var message = error is OperationCanceledException ? "Operation cancelled" : error.Message;
+            if (Settings.RememberFailures && HasRepo && error is not OperationCanceledException)
+            {
+                try { Storage.Failures(Root).Record(label); }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    message += " · Could not save failure history. This entry is available in the session log.";
+                }
+            }
             if (refresh && HasRepo)
             {
                 try { await Refresh(default); }
@@ -263,24 +319,35 @@ public sealed partial class MainViewModel(Storage storage, IAccountStore? accoun
     }
 
     public Task Use(string label, Func<Repository, Task> work) =>
-        Run(label, ct => work(new Repository(Root, ct)));
+        Run(label, async ct =>
+        {
+            var tab = Active ?? throw new InvalidOperationException("Open a repository first.");
+            var repo = await tab.CheckedRepository(ct);
+            if (tab != Active) throw new InvalidOperationException("The active repository changed.");
+            await work(repo);
+        });
 
     [RelayCommand] public void Cancel() => operation?.Cancel();
     [RelayCommand] public Task Reload() => HasRepo ? Run("Refresh", Refresh, false) : Task.CompletedTask;
+    // Returning from a modal must not erase the action's status or validation error.
+    public Task RefreshOnFocus() => Run("Refresh", Refresh, refresh: false, reportProgress: false);
     [RelayCommand(CanExecute = nameof(CanCommit))]
     public Task Commit() => !CanCommit ? Task.CompletedTask : Use("Commit", async repo =>
     {
-        var review = Settings.WarnBeforeMainCommit ? await repo.ReviewMainCommit(State) : null;
+        var expected = State;
+        var summary = Summary;
+        var body = Body;
         string? newBranch = null;
-        if (review != null)
+        if (Settings.WarnBeforeMainCommit && expected.Branch is "main" or "master")
         {
             if (ConfirmMainCommit == null) throw new InvalidOperationException("Commit confirmation is unavailable.");
-            var choice = await ConfirmMainCommit(review.State);
+            await repo.CheckCommit(expected);
+            var choice = await ConfirmMainCommit(expected);
             if (!choice.Confirmed) { Report("Commit cancelled"); return; }
             newBranch = choice.NewBranch;
         }
-        await repo.Commit(Summary, Body, Conventional, review, newBranch);
-        Summary = Body = "";
+        await repo.Commit(summary, body, Conventional, expected, newBranch);
+        if (Summary == summary && Body == body) Summary = Body = "";
     });
 
     public Task Toggle(IEnumerable<Change> selection)
@@ -296,10 +363,10 @@ public sealed partial class MainViewModel(Storage storage, IAccountStore? accoun
     {
         var current = Active;
         if (current == null) return;
-        var state = await new Repository(current.Path, token).Status(State);
+        var repo = await current.CheckedRepository(token);
+        var state = await repo.Status(State);
         if (current != Active) return;
         var selected = current.Selected;
-        var changedHead = State.Head != state.Head;
         SetState(state);
         var visible = Pending.Concat(Staged);
         var next = selected == null ? visible.FirstOrDefault()
@@ -307,14 +374,24 @@ public sealed partial class MainViewModel(Storage storage, IAccountStore? accoun
             ?? visible.FirstOrDefault(c => c.Path == selected.Path && c.Staged == selected.Staged)
             ?? visible.FirstOrDefault(c => c.Path == selected.Path)
             ?? visible.FirstOrDefault();
-        if (next == Selected) await Preview(next, refresh: true);
-        else Selected = next;
+        // A refresh owns its preview, including when a changed status selects a different file.
+        var sameFile = next == Selected;
+        if (!sameFile)
+        {
+            selectingForRefresh = true;
+            try { Selected = next; }
+            finally { selectingForRefresh = false; }
+        }
+        // Recovery can refresh status with a fresh token. Never retry a diff the user just cancelled.
+        await Preview(next, sameFile, operation?.Token ?? token);
+        token.ThrowIfCancellationRequested();
+        if (current != Active) return;
         if (FullHistory) Graph.Refresh();
-        if (changedHead || History.Count == 0)
+        if (History.FirstOrDefault()?.Hash != state.Head)
         {
             History.Clear();
             HasMore = false;
-            await LoadPage(new Repository(current.Path, token));
+            await LoadPage(repo);
         }
     }
 
@@ -344,12 +421,12 @@ public sealed partial class MainViewModel(Storage storage, IAccountStore? accoun
         return Task.CompletedTask;
     });
 
-    public async Task Open(string path, CancellationToken token)
+    public async Task Open(string path, CancellationToken token, bool requireRoot = false)
     {
-        var root = await Repository.FindRoot(path, token);
-        var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
-        var tab = Tabs.FirstOrDefault(t => t.Path.Equals(root, comparison));
-        if (tab == null) { tab = new(root); Tabs.Add(tab); }
+        var cli = new GitCli(path, token, requireRoot: requireRoot);
+        var (root, admin) = await Repository.Locate(cli, requireRoot);
+        var tab = Tabs.FirstOrDefault(t => t.Path.Equals(root, Checkout.PathComparison));
+        if (tab == null) { tab = new(root, admin); Tabs.Add(tab); }
         Select(tab);
     }
 
@@ -358,45 +435,74 @@ public sealed partial class MainViewModel(Storage storage, IAccountStore? accoun
         await Run("Startup", async ct =>
         {
             var problems = new List<string>();
+            settingsError = null;
             try { Settings = Storage.Read("settings.json", new Preferences()); }
-            catch (InvalidDataException error) { problems.Add(error.Message); }
+            catch (InvalidDataException error)
+            {
+                settingsError = error.Message;
+                problems.Add(error.Message);
+            }
 
             ApplyView();
-            var session = new Session([], null);
+            var session = new Session();
             canSave = false;
+            var sessionRead = false;
             try
             {
                 session = Storage.Read("session.json", session);
-                canSave = true;
+                sessionRead = true;
             }
             catch (InvalidDataException error) { problems.Add(error.Message); }
+            rememberGitHub = session.RememberGitHub;
             var missing = new List<string>();
+            Tab? active = null;
             foreach (var path in session.OpenRepos)
             {
-                try { await Open(path, ct); }
+                ct.ThrowIfCancellationRequested();
+                try
+                {
+                    // A vanished nested checkout must not reopen its parent.
+                    await Open(path, ct, requireRoot: true);
+                    if (path == session.ActiveRepo) active = Active;
+                }
                 catch (Exception error) when (error is InvalidOperationException or ArgumentException)
                 { missing.Add(path); }
             }
-            if (Tabs.FirstOrDefault(t => t.Path == session.ActiveRepo) is { } active) Select(active);
-            if (folder != null) await Open(folder, ct);
+            if (active != null) Select(active);
+            if (folder != null)
+            {
+                try { await Open(folder, ct); }
+                catch (Exception error) when (error is InvalidOperationException or ArgumentException)
+                { problems.Add(error.Message); }
+            }
             if (missing.Count > 0) problems.Add("Could not reopen: " + string.Join(", ", missing));
             // Only consult the OS keyring after the user chose to remember a sign-in.
-            rememberGitHub = session.RememberGitHub;
             if (rememberGitHub)
             {
                 try { await LoadSignIn(ct); }
                 catch (Exception error) when (error is InvalidDataException or InvalidOperationException)
                 { problems.Add(error.Message); }
             }
+            ct.ThrowIfCancellationRequested();
+            canSave = sessionRead;
             if (problems.Count > 0) throw new InvalidOperationException(string.Join(" · ", problems));
             if (!HasRepo) Report("Ready");
         });
     }
 
+    public void Close()
+    {
+        Save();
+        preview?.Cancel();
+        Graph.Close();
+    }
+
     public void Save()
     {
-        if (canSave) Storage.Write("session.json", new Session(Tabs.Select(t => t.Path).ToArray(), Active?.Path)
-            { RememberGitHub = rememberGitHub });
+        if (canSave) Storage.Write("session.json", new Session
+        {
+            OpenRepos = Tabs.Select(t => t.Path).ToArray(), ActiveRepo = Active?.Path, RememberGitHub = rememberGitHub
+        });
     }
 
     public async Task LoadSignIn(CancellationToken ct)
@@ -447,6 +553,7 @@ public sealed partial class MainViewModel(Storage storage, IAccountStore? accoun
 
     public void Configure(Preferences preferences)
     {
+        if (settingsError != null) throw new InvalidDataException(settingsError);
         Storage.Write("settings.json", preferences);
         Settings = preferences;
         ApplyView();

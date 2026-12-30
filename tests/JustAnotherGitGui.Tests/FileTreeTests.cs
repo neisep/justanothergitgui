@@ -34,6 +34,10 @@ public sealed class FileTreeTests
         Assert.False(tree.Rows[1].Expanded);
         tree.Update(files, false);
         Assert.Same(files, tree.Rows);
+        Assert.Equal("name.cs", tree.Rows[0].Name);
+        Assert.Equal(Path.Combine("src", "app", "A"), tree.Rows[0].File!.Folder);
+        Assert.Equal("README", tree.Rows[1].Name);
+        Assert.Empty(tree.Rows[1].File!.Folder);
         tree.Update([files[0], files[3]], true);
         Assert.Equal("src/app/A", Assert.Single(tree.Rows).Name);
         tree.ExpandAll(true);
@@ -126,6 +130,58 @@ public sealed partial class WindowTests
             finally { view.Close(); }
             return true;
         }, CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(15));
+    }
+
+    [Fact]
+    public async Task CompactListsLeaveBothSectionsAndCommitControlsAccessible()
+    {
+        using var box = new Sandbox();
+        await box.Init();
+        box.Write("staged", "ready");
+        await box.Repo.Stage();
+        box.Write("a", "first");
+        box.Write("b", "second");
+        await Session.Value.Dispatch(async () =>
+        {
+            var vm = new MainViewModel(box.Storage);
+            var view = new MainWindow { DataContext = vm, Width = 1050, Height = 620 };
+            view.Show();
+            try
+            {
+                await vm.Start(box.Root);
+                var pending = view.FindControl<FileList>("Changes")!;
+                var staged = view.FindControl<FileList>("Index")!;
+                var commit = view.FindControl<Button>("CommitButton")!;
+                void CheckLayout(int visiblePending)
+                {
+                    view.UpdateLayout();
+                    Assert.True(pending.Bounds.Height >= 33 * visiblePending, pending.Bounds.ToString());
+                    Assert.True(staged.Bounds.Height >= 33, staged.Bounds.ToString());
+                    var end = staged.TranslatePoint(new Point(0, staged.Bounds.Height), view)!.Value.Y;
+                    var button = commit.TranslatePoint(default, view)!.Value;
+                    Assert.InRange(button.Y, end, view.Height - commit.Bounds.Height);
+                }
+                CheckLayout(2);
+                vm.Summary = "Keep this draft";
+                vm.Sidebar = false;
+                view.KeyPress(Key.Enter, RawInputModifiers.Control, default, null);
+                await Idle(vm);
+                Assert.True(vm.NoHistory);
+                Assert.Equal("Keep this draft", vm.Summary);
+                view.KeyPress(Key.L, RawInputModifiers.Control, default, null);
+                Assert.True(vm.Sidebar);
+                for (var i = 0; i < 80; i++) box.Write($"file-{i}", "pending");
+                await vm.Reload();
+                CheckLayout(2);
+                vm.Configure(vm.Settings with { CommitMessageRuleset = "conventional_commits" });
+                await vm.Toggle(vm.Pending.Take(40));
+                CheckLayout(1);
+                Assert.Equal(41, vm.Staged.Length);
+                Assert.Equal(42, vm.Pending.Length);
+            }
+            finally { view.Close(); }
+            return true;
+        }, CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(25));
     }
 
     [Fact]

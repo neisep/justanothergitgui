@@ -43,6 +43,63 @@ public sealed partial class WindowTests
     }
 
     [Fact]
+    public async Task RefreshKeepsAnUnresolvedDraftAndRetiresExternallyResolvedEditors()
+    {
+        using var sandbox = new Sandbox();
+        await CreateConflicts(sandbox, "a.txt", "b.txt");
+        sandbox.Write("extra.txt", "independent\n");
+        await Session.Value.Dispatch(async () =>
+        {
+            var vm = new MainViewModel(sandbox.Storage);
+            var view = new MainWindow { DataContext = vm };
+            view.Show();
+            try
+            {
+                await vm.Start(sandbox.Root);
+                vm.Summary = "Finish merge";
+                vm.Filter = ".txt";
+                Press(view, "StageVisible");
+                await Idle(vm);
+                Assert.Equal("extra.txt", Assert.Single(vm.Staged).Path);
+                Assert.Equal(2, vm.Pending.Count(c => c.IsConflict));
+                Assert.False(view.FindControl<Button>("StageVisible")!.IsEnabled);
+                Assert.Contains("Resolve", vm.CommitHint);
+                var host = view.FindControl<ContentControl>("MergeHost")!;
+                vm.Selected = vm.Pending.Single(c => c.Path == "a.txt");
+                Press(view, "ResolveButton");
+                await Idle(vm);
+                var editor = Assert.IsType<MergeEditor>(host.Content);
+                Assert.Equal("1 unresolved", editor.FindControl<Button>("Progress")!.Content);
+                Block(editor, "Incoming1").IsChecked = true;
+                Assert.Equal("All resolved", editor.FindControl<Button>("Progress")!.Content);
+                var draft = editor.Result;
+                view.KeyPress(Key.F5, default, default, null);
+                await Idle(vm);
+                Assert.Same(editor, host.Content);
+                Assert.Equal(draft, editor.Result);
+                sandbox.Write("a.txt", "resolved by another tool\n");
+                await sandbox.Git.Run("add", "--", "a.txt");
+                await vm.Reload();
+                Assert.Null(host.Content);
+                Assert.False(host.IsVisible);
+                Assert.Equal("resolved by another tool\n", await sandbox.Git.Run("show", ":a.txt"));
+                vm.Selected = Assert.Single(vm.Pending);
+                Press(view, "ResolveButton");
+                await Idle(vm);
+                Assert.True(host.IsVisible);
+                await sandbox.Git.Run("rm", "-f", "--", "b.txt");
+                await vm.Reload();
+                Assert.Null(host.Content);
+                Assert.False(host.IsVisible);
+                Assert.False(File.Exists(Path.Combine(sandbox.Root, "b.txt")));
+                Assert.Equal("Finish merge", vm.Summary);
+            }
+            finally { view.Close(); }
+            return true;
+        }, CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(30));
+    }
+
+    [Fact]
     public async Task MergeEditorAdvancesToHiddenFileOnlyAfterStagingAndNeverCommits()
     {
         using var sandbox = new Sandbox();
@@ -130,6 +187,56 @@ public sealed partial class WindowTests
             finally { view.Close(); }
             return true;
         }, CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(30));
+    }
+
+    [Theory]
+    [InlineData("ours", "theirs", ConflictSide.Current, false, "ours")]
+    [InlineData("ours\n", "theirs", ConflictSide.Incoming, false, "theirs")]
+    [InlineData("ours", "theirs\n", ConflictSide.Incoming, false, "theirs\n")]
+    [InlineData("ours", "theirs", ConflictSide.Current, true, "ours\n")]
+    public async Task FinalConflictUsesTheSelectedBlobEndingUnlessEdited(string ours, string theirs,
+        ConflictSide side, bool appendNewline, string expected)
+    {
+        using var box = new Sandbox();
+        await box.Init();
+        var file = box.Write("story", "initial\n");
+        await box.Repo.Stage();
+        await box.Repo.Commit("initial", "", false);
+        await box.Repo.Switch("topic", true);
+        box.Write("story", theirs);
+        await box.Git.Run("commit", "-am", "topic");
+        await box.Repo.Switch("main", false);
+        box.Write("story", ours);
+        await box.Git.Run("commit", "-am", "ours");
+        await Assert.ThrowsAsync<InvalidOperationException>(() => box.Git.Run("merge", "topic"));
+        await Session.Value.Dispatch(async () =>
+        {
+            var vm = new MainViewModel(box.Storage);
+            var view = new MainWindow { DataContext = vm };
+            view.Show();
+            try
+            {
+                await vm.Start(box.Root);
+                vm.Selected = Assert.Single(vm.Pending);
+                Press(view, "ResolveButton");
+                await Idle(vm);
+                var editor = Assert.IsType<MergeEditor>(view.FindControl<ContentControl>("MergeHost")!.Content);
+                Block(editor, side + "1").IsChecked = true;
+                if (appendNewline)
+                {
+                    var output = editor.FindControl<TextEditor>("Output")!.Document;
+                    output.Insert(output.TextLength, "\n");
+                }
+                Assert.Equal(expected, editor.Result);
+                Press(editor, "SaveButton");
+                await Idle(vm);
+                Assert.False(vm.Failed, vm.Message);
+            }
+            finally { view.Close(); }
+            return true;
+        }, CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(25));
+        Assert.Equal(expected, await File.ReadAllTextAsync(file));
+        Assert.Equal(expected, await box.Git.Run("show", ":story"));
     }
 
     [Fact]
@@ -246,9 +353,13 @@ public sealed partial class WindowTests
                 var right = Block(editor, "Current1");
                 void Click(CheckBox box)
                 {
+                    // A scroll offset can change before the overlay's new bounds are arranged.
+                    view.UpdateLayout();
                     Assert.True(box.IsVisible);
+                    Assert.True(box.Bounds.Width > 0 && box.Bounds.Height > 0, box.Bounds.ToString());
                     var center = box.TranslatePoint(new Point(box.Bounds.Width / 2, box.Bounds.Height / 2), view)!.Value;
                     view.MouseMove(center);
+                    Assert.True(box.IsPointerOver, $"No hit at {center} for {box.Name} ({box.Bounds})");
                     view.MouseDown(center, MouseButton.Left);
                     view.MouseUp(center, MouseButton.Left);
                 }

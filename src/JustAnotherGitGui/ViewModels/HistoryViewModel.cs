@@ -9,6 +9,7 @@ namespace JustAnotherGitGui.ViewModels;
 public sealed partial class HistoryViewModel : ObservableObject
 {
     private const int PageSize = 100;
+    private const string MissingCommit = "The selected commit is no longer in history. Select another commit.";
     private HistoryGraph layout = new();
     private Func<CancellationToken, IHistorySource>? source;
     private CancellationTokenSource? loading, listing, preview;
@@ -35,7 +36,7 @@ public sealed partial class HistoryViewModel : ObservableObject
     {
         source = createSource;
         Open = true;
-        _ = Load(false, hash, findCommit: hash != null);
+        _ = Load(false, hash);
     }
 
     public void Close()
@@ -45,6 +46,7 @@ public sealed partial class HistoryViewModel : ObservableObject
         loading?.Cancel();
         listing?.Cancel();
         preview?.Cancel();
+        preferredPath = loadingTarget = null;
         SelectedCommit = null;
         Commits.Clear();
         layout = new();
@@ -53,21 +55,21 @@ public sealed partial class HistoryViewModel : ObservableObject
 
     public void Refresh()
     {
-        if (Open) _ = Load(false, SelectedCommit?.Commit.Info.Hash ?? loadingTarget, findCommit: loadingTarget != null);
+        if (Open) _ = Load(false, SelectedCommit?.Commit.Info.Hash ?? loadingTarget);
     }
 
     [RelayCommand] public Task More() => Load(true, null);
 
-    private async Task Load(bool append, string? target, bool findCommit = false)
+    private async Task Load(bool append, string? target)
     {
         if (source == null) return;
         loading?.Cancel();
         using var request = new CancellationTokenSource();
         loading = request;
-        loadingTarget = findCommit ? target : null;
+        if (!append && SelectedFile != null) preferredPath = SelectedFile.Path;
+        loadingTarget = target;
         var repo = source(request.Token);
         var count = append ? PageSize : Math.Max(PageSize, Commits.Count);
-        var path = SelectedFile?.Path;
         HasMore = false;
         Message = "Loading history…";
         try
@@ -80,7 +82,7 @@ public sealed partial class HistoryViewModel : ObservableObject
             }
             GraphRow? match = null;
             bool more;
-            do
+            while (true)
             {
                 // Check the previous page boundary before appending older rows.
                 var overlap = Commits.Count == 0 ? 0 : 1;
@@ -95,14 +97,27 @@ public sealed partial class HistoryViewModel : ObservableObject
                     Commits.Add(row);
                     if (commit.Info.Hash == target) match = row;
                 }
+                if (!more || target == null || match != null || SelectedCommit != null) break;
+                // Avoid loading an entire large repository just to discover that
+                // the selected commit was replaced. The extra row is already known.
+                if (overlap == 0 && page[^1].Info.Hash != target)
+                {
+                    var reachable = await repo.IsInHistory(target);
+                    if (request.IsCancellationRequested) return;
+                    if (!reachable || SelectedCommit != null) break;
+                }
                 count = PageSize;
-            } while (more && findCommit && match == null);
+            }
             HasMore = more;
             Message = Commits.Count == 0 ? "No commits yet" : "";
-            if (!append)
+            if (!append && SelectedCommit == null)
             {
-                preferredPath = match != null ? path : null;
-                SelectedCommit = match ?? Commits.FirstOrDefault();
+                if (target != null && match == null)
+                {
+                    preferredPath = null;
+                    Message = MissingCommit;
+                }
+                else SelectedCommit = match ?? Commits.FirstOrDefault();
             }
         }
         catch (OperationCanceledException) when (request.IsCancellationRequested) { }
@@ -118,7 +133,8 @@ public sealed partial class HistoryViewModel : ObservableObject
         DetailMessage = "";
         if (value != null && source != null)
         {
-            var path = preferredPath;
+            if (Message == MissingCommit) Message = "";
+            var path = loadingTarget == value.Commit.Info.Hash ? preferredPath : null;
             preferredPath = null;
             _ = LoadFiles(value.Commit.Info.Hash, path);
         }

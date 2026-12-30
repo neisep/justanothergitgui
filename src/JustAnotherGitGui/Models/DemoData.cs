@@ -10,6 +10,7 @@ public sealed record DemoFile(string Path, string Code, string Patch)
     public string Added => "+" + Patch.Split('\n').Count(line => line.StartsWith('+'));
     public string Removed => "−" + Patch.Split('\n').Count(line => line.StartsWith('-'));
     public bool IsNew => Code == "A";
+    public bool CanSplit => !IsNew && Code != "D";
 }
 
 internal static class DemoData

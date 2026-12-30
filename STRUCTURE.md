@@ -3,40 +3,58 @@
 ## src/JustAnotherGitGui/Program.cs
 
 ### class Icons
-- Location: src/JustAnotherGitGui/Program.cs:13
+- Location: src/JustAnotherGitGui/Program.cs:17
 - Namespace: JustAnotherGitGui
 - Anchor: public sealed class Icons : FontCollectionBase
+- Summary: Loads the bundled symbol font for the toolbar and workspace.
+- Tags: font, toolbar, ikoner
 
 #### method Icons.Icons
-- Location: src/JustAnotherGitGui/Program.cs:15
+- Location: src/JustAnotherGitGui/Program.cs:19
 - Namespace: JustAnotherGitGui
 - Anchor: public Icons()
 
 ### class App
-- Location: src/JustAnotherGitGui/Program.cs:23
+- Location: src/JustAnotherGitGui/Program.cs:27
 - Namespace: JustAnotherGitGui
 - Anchor: public partial class App : Application
 - Summary: Launches the live client or an isolated workspace with --demo or --demo-history.
 - Tags: startup, demo, avalonia, demo-history, historik
 
 #### method App.Main
-- Location: src/JustAnotherGitGui/Program.cs:26
+- Location: src/JustAnotherGitGui/Program.cs:30
 - Namespace: JustAnotherGitGui
 - Anchor: public static void Main(string[] args)
 - Summary: Configures X11 rendering, dark window decorations and the desktop lifetime.
 - Tags: startup, x11, uppstart, prestanda
 
 #### method App.Initialize
-- Location: src/JustAnotherGitGui/Program.cs:47
+- Location: src/JustAnotherGitGui/Program.cs:51
 - Namespace: JustAnotherGitGui
 - Anchor: public override void Initialize() => AvaloniaXamlLoader.Load(this);
 
 #### method App.OnFrameworkInitializationCompleted
-- Location: src/JustAnotherGitGui/Program.cs:48
+- Location: src/JustAnotherGitGui/Program.cs:52
 - Namespace: JustAnotherGitGui
 - Anchor: public override void OnFrameworkInitializationCompleted()
-- Summary: Selects the standalone demo window for demo flags and the live main window for normal startup.
-- Tags: demo, startup, startsida
+- Summary: Starts the client or an isolated demo and maximizes either window when the desktop cannot fit its default size.
+- Tags: demo, startup, startsida, compact, screen, display, liten skärm
+- Calls: Storage.Default (src/JustAnotherGitGui/Services/Storage.cs:18), MainViewModel.Start (src/JustAnotherGitGui/ViewModels/MainViewModel.cs:433)
+
+#### method App.SetWindows10TitleBar
+- Location: src/JustAnotherGitGui/Program.cs:89
+- Namespace: JustAnotherGitGui
+- Anchor: private static void SetWindows10TitleBar(Window window, RoutedEventArgs args)
+- Summary: Applies a native dark frame to the workspace, demo and dialogs on Windows 10 before showing each window.
+- Tags: dark, title bar, titlebar, caption, fönster, titelrad, mörkt, Windows 10, vit list
+- Calls: App.DwmSetWindowAttribute
+
+#### method App.DwmSetWindowAttribute
+- Location: src/JustAnotherGitGui/Program.cs:104
+- Namespace: JustAnotherGitGui
+- Anchor: private static extern int DwmSetWindowAttribute(nint window, int attribute, in int value, int size);
+- Summary: Calls Windows Desktop Window Manager to request a native dark title bar.
+- Tags: DWM, win32, title bar, mörkt tema
 
 ## src/JustAnotherGitGui/Models/Patch.cs
 
@@ -58,6 +76,7 @@
 - Summary: Limits workspace and history previews to 12,000 rows without copying the patch.
 - Tags: performance, prestanda, workspace, diff, förhandsvisning
 - Calls: PatchRow.ParseLines (src/JustAnotherGitGui/Models/Patch.cs:59)
+- Called-by: MainViewModel.Render (src/JustAnotherGitGui/ViewModels/MainViewModel.cs:229)
 
 #### method PatchRow.ReadLine
 - Location: src/JustAnotherGitGui/Models/Patch.cs:45
@@ -80,7 +99,7 @@
 - Anchor: internal static async Task<string> ReadPreview(StreamReader output)
 - Summary: Keeps enough Git output for 12,000 rows in either view and drains the rest without retaining the patch.
 - Tags: memory, minne, diff, förhandsvisning
-- Called-by: Repository.Diff (src/JustAnotherGitGui/Services/Repository.cs:50), Repository.ShowCommit (src/JustAnotherGitGui/Services/History.cs:62), Repository.ReadPatch (src/JustAnotherGitGui/Services/Repository.cs:69)
+- Called-by: Repository.Diff (src/JustAnotherGitGui/Services/Repository.cs:82), Repository.ShowCommit (src/JustAnotherGitGui/Services/History.cs:71), Repository.ReadPatch (src/JustAnotherGitGui/Services/Repository.cs:106)
 
 ## src/JustAnotherGitGui/Models/DemoData.cs
 
@@ -95,46 +114,48 @@
 - Location: src/JustAnotherGitGui/Models/DemoData.cs:6
 - Namespace: JustAnotherGitGui.Models
 - Anchor: public sealed record DemoFile(string Path, string Code, string Patch)
+- Summary: Carries a sample patch and selects which file statuses can be compared side by side.
+- Tags: cansplit, helbredd
 
 ### class DemoData
-- Location: src/JustAnotherGitGui/Models/DemoData.cs:15
+- Location: src/JustAnotherGitGui/Models/DemoData.cs:16
 - Namespace: JustAnotherGitGui.Models
 - Anchor: internal static class DemoData
 - Summary: Provides sample file changes and commits from the approved design.
 - Tags: fixtures, exempeldata, demo, example
 
 ### class StatusReader
-- Location: src/JustAnotherGitGui/Models/DemoData.cs:21
+- Location: src/JustAnotherGitGui/Models/DemoData.cs:22
 - Namespace: JustAnotherGitGui.Models
 - Anchor: public sealed class StatusReader
 
 #### method StatusReader.HasChanges
-- Location: src/JustAnotherGitGui/Models/DemoData.cs:35
+- Location: src/JustAnotherGitGui/Models/DemoData.cs:36
 - Namespace: JustAnotherGitGui.Models
 - Anchor: public bool HasChanges(string status)
 
 ### class GitClient
-- Location: src/JustAnotherGitGui/Models/DemoData.cs:61
+- Location: src/JustAnotherGitGui/Models/DemoData.cs:62
 - Namespace: JustAnotherGitGui.Models
 - Anchor: public sealed class GitClient
 
 #### method DemoData.GetHistory
-- Location: src/JustAnotherGitGui/Models/DemoData.cs:84
+- Location: src/JustAnotherGitGui/Models/DemoData.cs:85
 - Namespace: JustAnotherGitGui.Models
 - Anchor: public string[] GetHistory()
 
 ### class RepositoryTests
-- Location: src/JustAnotherGitGui/Models/DemoData.cs:93
+- Location: src/JustAnotherGitGui/Models/DemoData.cs:94
 - Namespace: JustAnotherGitGui.Models
 - Anchor: public class RepositoryTests
 
 #### method RepositoryTests.OnKeyDown
-- Location: src/JustAnotherGitGui/Models/DemoData.cs:121
+- Location: src/JustAnotherGitGui/Models/DemoData.cs:122
 - Namespace: JustAnotherGitGui.Models
 - Anchor: private void OnKeyDown(KeyEventArgs e)
 
 #### method RepositoryTests.Open
-- Location: src/JustAnotherGitGui/Models/DemoData.cs:154
+- Location: src/JustAnotherGitGui/Models/DemoData.cs:155
 - Namespace: JustAnotherGitGui.Models
 - Anchor: private void Open()
 
@@ -296,14 +317,14 @@
 #### method DemoPatch.Render
 - Location: src/JustAnotherGitGui/Views/DemoPatch.cs:14
 - Namespace: JustAnotherGitGui.Views
-- Anchor: public static Control Render(string patch, bool split)
-- Summary: Builds the isolated demo's split or unified diff with the live line renderer.
-- Tags: demo, patch, diff, rader
-- Calls: PatchRow.Parse (src/JustAnotherGitGui/Models/Patch.cs:43), PatchVisuals.Line (src/JustAnotherGitGui/Views/PatchVisuals.cs:50)
+- Anchor: public static Control Render(DemoFile file, bool preferSplit)
+- Summary: Shows single-version demo files at full width and honors the selected mode on modified files.
+- Tags: demo, patch, diff, rader, helbredd
+- Calls: PatchRow.Parse (src/JustAnotherGitGui/Models/Patch.cs:43), PatchVisuals.Line (src/JustAnotherGitGui/Views/PatchVisuals.cs:105), PatchVisuals.RenderRow (src/JustAnotherGitGui/Views/PatchVisuals.cs:31)
 - Called-by: DemoWindow.ShowDiff (src/JustAnotherGitGui/Views/DemoWindow.axaml.cs:53)
 
 #### method DemoPatch.Text
-- Location: src/JustAnotherGitGui/Views/DemoPatch.cs:43
+- Location: src/JustAnotherGitGui/Views/DemoPatch.cs:48
 - Namespace: JustAnotherGitGui.Views
 - Anchor: private static TextBlock Text(string text) => new()
 
@@ -325,52 +346,56 @@
 - Location: tests/JustAnotherGitGui.Tests/WindowTests.cs:25
 - Namespace: JustAnotherGitGui.Tests
 - Anchor: public async Task Workspace()
+- Summary: Exercises staging, draft input and a real commit using keyboard shortcuts in the workspace.
+- Tags: Ctrl+S, Ctrl+L, Ctrl+Enter, kortkommandon
 
 #### method WindowTests.LocalDemo
-- Location: tests/JustAnotherGitGui.Tests/WindowTests.cs:668
+- Location: tests/JustAnotherGitGui.Tests/WindowTests.cs:975
 - Namespace: JustAnotherGitGui.Tests
 - Anchor: public Task LocalDemo() => Session.Value.Dispatch(() =>
+- Summary: Checks the demo workspace, full-width additions, comparison state, staging and history.
+- Tags: demo, diff, helbredd
 
 #### method WindowTests.Idle
-- Location: tests/JustAnotherGitGui.Tests/WindowTests.cs:1249
+- Location: tests/JustAnotherGitGui.Tests/WindowTests.cs:1594
 - Namespace: JustAnotherGitGui.Tests
 - Anchor: private static async Task Idle(MainViewModel vm)
-- Called-by: WindowTests.MergeEditorAdvancesToHiddenFileOnlyAfterStagingAndNeverCommits (tests/JustAnotherGitGui.Tests/MergeEditorTests.cs:46), WindowTests.MergeEditorKeepingCurrentCanFinishMergeWithNoStagedDifferences (tests/JustAnotherGitGui.Tests/MergeEditorTests.cs:136)
+- Called-by: WindowTests.MergeEditorAdvancesToHiddenFileOnlyAfterStagingAndNeverCommits (tests/JustAnotherGitGui.Tests/MergeEditorTests.cs:103), WindowTests.MergeEditorKeepingCurrentCanFinishMergeWithNoStagedDifferences (tests/JustAnotherGitGui.Tests/MergeEditorTests.cs:243)
 
 #### method WindowTests.Capture
-- Location: tests/JustAnotherGitGui.Tests/WindowTests.cs:1256
+- Location: tests/JustAnotherGitGui.Tests/WindowTests.cs:1601
 - Namespace: JustAnotherGitGui.Tests
 - Anchor: private static void Capture(Window view, string name)
-- Called-by: WindowTests.MergeEditorKeepsLongBlockSelectorsVisibleAndProtectsTypedResult (tests/JustAnotherGitGui.Tests/MergeEditorTests.cs:225), WindowTests.MergeEditorProtectsUnresolvedRangesAndRestoresThemWithKeyboardUndo (tests/JustAnotherGitGui.Tests/MergeEditorTests.cs:174)
+- Called-by: WindowTests.MergeEditorKeepsLongBlockSelectorsVisibleAndProtectsTypedResult (tests/JustAnotherGitGui.Tests/MergeEditorTests.cs:332), WindowTests.MergeEditorProtectsUnresolvedRangesAndRestoresThemWithKeyboardUndo (tests/JustAnotherGitGui.Tests/MergeEditorTests.cs:281)
 
 #### method WindowTests.WorkspaceButtons
-- Location: tests/JustAnotherGitGui.Tests/WindowTests.cs:128
+- Location: tests/JustAnotherGitGui.Tests/WindowTests.cs:424
 - Namespace: JustAnotherGitGui.Tests
 - Anchor: public async Task WorkspaceButtons()
 
 #### method WindowTests.BranchPickerKeepsWorkspaceActive
-- Location: tests/JustAnotherGitGui.Tests/WindowTests.cs:503
+- Location: tests/JustAnotherGitGui.Tests/WindowTests.cs:799
 - Namespace: JustAnotherGitGui.Tests
 - Anchor: public async Task BranchPickerKeepsWorkspaceActive()
 - Summary: Checks branch filtering, dismissal and real checkout while preserving edits and the draft.
 - Tags: branch selector, grenbyte, UI
 
 #### method WindowTests.RepositoryPickerDistinguishesIdenticalNames
-- Location: tests/JustAnotherGitGui.Tests/WindowTests.cs:183
+- Location: tests/JustAnotherGitGui.Tests/WindowTests.cs:479
 - Namespace: JustAnotherGitGui.Tests
 - Anchor: public async Task RepositoryPickerDistinguishesIdenticalNames()
 - Summary: Switches by path between identically named repositories and verifies both drafts.
 - Tags: repoväljare, utkast
 
 #### method WindowTests.ToolbarFormsOnlyApplyOnConfirmation
-- Location: tests/JustAnotherGitGui.Tests/WindowTests.cs:224
+- Location: tests/JustAnotherGitGui.Tests/WindowTests.cs:520
 - Namespace: JustAnotherGitGui.Tests
 - Anchor: public async Task ToolbarFormsOnlyApplyOnConfirmation()
 - Summary: Checks cancellation, version validation, branch restrictions and local tag and origin creation.
 - Tags: meny, taggar, remote
 
 #### method WindowTests.HistoryPreview
-- Location: tests/JustAnotherGitGui.Tests/WindowTests.cs:619
+- Location: tests/JustAnotherGitGui.Tests/WindowTests.cs:926
 - Namespace: JustAnotherGitGui.Tests
 - Anchor: public Task HistoryPreview() => Session.Value.Dispatch(() =>
 - Summary: Verifies sample history selection, file previews, diff mode and draft preservation.
@@ -378,336 +403,454 @@
 - Calls: DemoViewModel.ExpandHistory, DemoViewModel.Commit, WindowTests.Capture
 
 #### method WindowTests.LiveHistoryKeepsWorkspaceAndLoadsSelectedPatch
-- Location: tests/JustAnotherGitGui.Tests/WindowTests.cs:561
+- Location: tests/JustAnotherGitGui.Tests/WindowTests.cs:857
 - Namespace: JustAnotherGitGui.Tests
 - Anchor: public async Task LiveHistoryKeepsWorkspaceAndLoadsSelectedPatch()
-- Summary: Checks rapid file changes, refresh and return to the working draft and mixed index.
+- Summary: Checks single-version and modified historical files, rapid file selection, refresh and return to the draft and mixed index.
 - Tags: historik, graf, test
-- Calls: MainViewModel.Inspect, MainViewModel.Reload, MainViewModel.ExpandHistory
+- Calls: MainViewModel.Inspect, MainViewModel.Reload, MainViewModel.ExpandHistory, WindowTests.CheckFullWidthLine (tests/JustAnotherGitGui.Tests/WindowTests.cs:268)
 
 #### method WindowTests.SlowCommitKeepsWindowResponsive
-- Location: tests/JustAnotherGitGui.Tests/WindowTests.cs:1128
+- Location: tests/JustAnotherGitGui.Tests/WindowTests.cs:1473
 - Namespace: JustAnotherGitGui.Tests
 - Anchor: public async Task SlowCommitKeepsWindowResponsive(bool cancel)
 - Summary: Exercises cancellation and failure through a delayed Git hook.
 - Tags: cancel, recovery
 
 #### method WindowTests.ReturningToWorkspaceHonorsRefreshPreference
-- Location: tests/JustAnotherGitGui.Tests/WindowTests.cs:1192
+- Location: tests/JustAnotherGitGui.Tests/WindowTests.cs:1537
 - Namespace: JustAnotherGitGui.Tests
 - Anchor: public async Task ReturningToWorkspaceHonorsRefreshPreference()
 - Summary: Checks the window activation handler with refresh enabled and disabled.
 - Tags: focus, activation
 
 #### method WindowTests.Until
-- Location: tests/JustAnotherGitGui.Tests/WindowTests.cs:1243
+- Location: tests/JustAnotherGitGui.Tests/WindowTests.cs:1588
 - Namespace: JustAnotherGitGui.Tests
 - Anchor: private static async Task Until(Func<bool> condition)
 
 #### method WindowTests.SyncButtonsRecoverFromRejectedPushAndBlockedPull
-- Location: tests/JustAnotherGitGui.Tests/WindowTests.cs:329
+- Location: tests/JustAnotherGitGui.Tests/WindowTests.cs:625
 - Namespace: JustAnotherGitGui.Tests
 - Anchor: public async Task SyncButtonsRecoverFromRejectedPushAndBlockedPull()
 - Summary: Exercises the real toolbar and Git against a local bare remote.
 - Tags: sync, fetch, pull, push
 
 #### method WindowTests.BranchPickerConfirmsDirtyCreationAndMergedCleanup
-- Location: tests/JustAnotherGitGui.Tests/WindowTests.cs:405
+- Location: tests/JustAnotherGitGui.Tests/WindowTests.cs:701
 - Namespace: JustAnotherGitGui.Tests
 - Anchor: public async Task BranchPickerConfirmsDirtyCreationAndMergedCleanup()
 - Summary: Checks confirmation, cancellation and retention of drafts and local changes.
 - Tags: branch, cleanup
 
 #### method WindowTests.DiscardDialogRequiresConfirmationAndRejectsLateEdits
-- Location: tests/JustAnotherGitGui.Tests/WindowTests.cs:1063
+- Location: tests/JustAnotherGitGui.Tests/WindowTests.cs:1389
 - Namespace: JustAnotherGitGui.Tests
 - Anchor: public async Task DiscardDialogRequiresConfirmationAndRejectsLateEdits()
-- Summary: Exercises discard, delete, cancellation and changes during the dialog.
-- Tags: discard, stale state
+- Summary: Checks delete and discard labels, staged-copy wording, cancellation, stale edits and deletion of staged and untracked files.
+- Tags: discard, stale state, delete, restore, radera
 
 #### method WindowTests.ResetDialogConfirmsDivergenceAndOptionalCleanup
-- Location: tests/JustAnotherGitGui.Tests/WindowTests.cs:728
+- Location: tests/JustAnotherGitGui.Tests/WindowTests.cs:1046
 - Namespace: JustAnotherGitGui.Tests
 - Anchor: public async Task ResetDialogConfirmsDivergenceAndOptionalCleanup(bool clean)
 - Summary: Checks cancellation, reset, Push badge and optional cleanup on diverged branches.
 - Tags: reset, återställning, push badge
 
 #### method WindowTests.ResolveMultipleConflictsPreviewsAndStagesOnlyChosenLines
-- Location: tests/JustAnotherGitGui.Tests/WindowTests.cs:822
+- Location: tests/JustAnotherGitGui.Tests/WindowTests.cs:1140
 - Namespace: JustAnotherGitGui.Tests
 - Anchor: public async Task ResolveMultipleConflictsPreviewsAndStagesOnlyChosenLines(bool manual)
 - Summary: Checks cancellation, manual edits, combining sides, draft retention and staging only the intended file.
 - Tags: resolve, mixed, konflikthantering, avbryt
 
 #### method WindowTests.RefreshShortcutsAndActivityLogKeepTheDraft
-- Location: tests/JustAnotherGitGui.Tests/WindowTests.cs:287
+- Location: tests/JustAnotherGitGui.Tests/WindowTests.cs:583
 - Namespace: JustAnotherGitGui.Tests
 - Anchor: public async Task RefreshShortcutsAndActivityLogKeepTheDraft()
+- Summary: Checks that F5, Ctrl+R and opening the activity log preserve the draft.
+- Tags: refresh, shortcuts, uppdatera
 
 #### method WindowTests.MergeEditorScrollsUnequalSidesTogetherAndKeepsResultInView
-- Location: tests/JustAnotherGitGui.Tests/WindowTests.cs:1011
+- Location: tests/JustAnotherGitGui.Tests/WindowTests.cs:1337
 - Namespace: JustAnotherGitGui.Tests
 - Anchor: public async Task MergeEditorScrollsUnequalSidesTogetherAndKeepsResultInView()
 - Summary: Verifies aligned sources, deduplication and accepting a deletion while jumping between unequal blocks.
 - Tags: scroll, blockhöjd, radering
 
 #### method WindowTests.FileListFollowsRapidMouseAndKeyboardSelectionAndStagesOnlySelectedPaths
-- Location: tests/JustAnotherGitGui.Tests/WindowTests.cs:85
+- Location: tests/JustAnotherGitGui.Tests/WindowTests.cs:381
 - Namespace: JustAnotherGitGui.Tests
 - Anchor: public async Task FileListFollowsRapidMouseAndKeyboardSelectionAndStagesOnlySelectedPaths()
 - Summary: Checks fast mouse to keyboard navigation and staging a Ctrl-click selection in the live file list.
 - Tags: ui, avalonia, filbyte, flerval, stage
+
+#### method WindowTests.FilteredActionsExplainHiddenFilesAndCommitRequirements
+- Location: tests/JustAnotherGitGui.Tests/WindowTests.cs:322
+- Namespace: JustAnotherGitGui.Tests
+- Anchor: public async Task FilteredActionsExplainHiddenFilesAndCommitRequirements()
+- Summary: Checks matching counts, disabled bulk actions and the whole-index commit hint.
+- Tags: filter, hidden, dolda
+
+#### method WindowTests.DiffOptionsRevealPatchMetadataWithoutChangingTheSelection
+- Location: tests/JustAnotherGitGui.Tests/WindowTests.cs:280
+- Namespace: JustAnotherGitGui.Tests
+- Anchor: public async Task DiffOptionsRevealPatchMetadataWithoutChangingTheSelection()
+- Summary: Verifies optional Git headers in patch previews with a stable selection.
+- Tags: diff, patch, metadata
+
+#### method WindowTests.SmallDesktopKeepsPushCountAndCommitButtonInView
+- Location: tests/JustAnotherGitGui.Tests/WindowTests.cs:85
+- Namespace: JustAnotherGitGui.Tests
+- Anchor: public async Task SmallDesktopKeepsPushCountAndCommitButtonInView()
+- Summary: Checks Push, More actions and Commit bounds at 960 × 620 with long repository and branch names.
+- Tags: small screen, compact, push, liten skärm
+
+#### method WindowTests.SplitDiffKeepsColumnsAlignedWithLongLines
+- Location: tests/JustAnotherGitGui.Tests/WindowTests.cs:126
+- Namespace: JustAnotherGitGui.Tests
+- Anchor: public async Task SplitDiffKeepsColumnsAlignedWithLongLines(bool existing, bool replacement)
+- Summary: Checks new files, insertions into existing empty files and replacements with long, scrolled or wrapped lines.
+- Tags: readme.md, sidrullning, radnummer, radbrytning, regression
+
+#### method WindowTests.AddedAndDeletedFilesUseFullWidthAndKeepTheComparisonMode
+- Location: tests/JustAnotherGitGui.Tests/WindowTests.cs:207
+- Namespace: JustAnotherGitGui.Tests
+- Anchor: public async Task AddedAndDeletedFilesUseFullWidthAndKeepTheComparisonMode()
+- Summary: Verifies full-width additions and deletions before and after staging, then restores the selected mode on a modified file.
+- Tags: diff, untracked, helbredd, radnummer
+- Calls: WindowTests.CheckFullWidthLine (tests/JustAnotherGitGui.Tests/WindowTests.cs:268)
+
+#### method WindowTests.CheckFullWidthLine
+- Location: tests/JustAnotherGitGui.Tests/WindowTests.cs:268
+- Namespace: JustAnotherGitGui.Tests
+- Anchor: private static void CheckFullWidthLine(ListBox patch, string marker, string content)
+- Summary: Checks the first line number, sign and width of a single-version preview.
+- Tags: diff, helbredd, radnummer
+- Called-by: WindowTests.AddedAndDeletedFilesUseFullWidthAndKeepTheComparisonMode (tests/JustAnotherGitGui.Tests/WindowTests.cs:207), WindowTests.LiveHistoryKeepsWorkspaceAndLoadsSelectedPatch (tests/JustAnotherGitGui.Tests/WindowTests.cs:857)
 
 ## src/JustAnotherGitGui/ViewModels/MainViewModel.cs
 
 ### class Tab
 - Location: src/JustAnotherGitGui/ViewModels/MainViewModel.cs:9
 - Namespace: JustAnotherGitGui.ViewModels
-- Anchor: public sealed class Tab(string path)
+- Anchor: public sealed class Tab(string path, string gitDirectory)
+- Summary: Stores the checkout location, selected file and in-memory commit draft for an open repository.
+- Tags: flik, gitdir, utkast
 
 ### class MainViewModel
-- Location: src/JustAnotherGitGui/ViewModels/MainViewModel.cs:18
+- Location: src/JustAnotherGitGui/ViewModels/MainViewModel.cs:25
 - Namespace: JustAnotherGitGui.ViewModels
 - Anchor: public sealed partial class MainViewModel(Storage storage, IAccountStore? accounts = null) : ObservableObject
 - Summary: Coordinates live Git operations, filtered pending and staged changes, preferences and history.
 - Tags: workspace, commit, historik, file tree, trädvy, ändrade filer
 
 #### method MainViewModel.ToggleSplit
-- Location: src/JustAnotherGitGui/ViewModels/MainViewModel.cs:86
+- Location: src/JustAnotherGitGui/ViewModels/MainViewModel.cs:110
 - Namespace: JustAnotherGitGui.ViewModels
 - Anchor: [RelayCommand] private void ToggleSplit() => Split = !Split;
 
 #### method MainViewModel.ToggleSidebar
-- Location: src/JustAnotherGitGui/ViewModels/MainViewModel.cs:87
+- Location: src/JustAnotherGitGui/ViewModels/MainViewModel.cs:111
 - Namespace: JustAnotherGitGui.ViewModels
 - Anchor: [RelayCommand] private void ToggleSidebar() => Sidebar = !Sidebar;
 
 #### method MainViewModel.ToggleHistory
-- Location: src/JustAnotherGitGui/ViewModels/MainViewModel.cs:88
+- Location: src/JustAnotherGitGui/ViewModels/MainViewModel.cs:112
 - Namespace: JustAnotherGitGui.ViewModels
 - Anchor: [RelayCommand] public void ToggleHistory() { HistoryOpen = !HistoryOpen; FullHistory = false; }
 
 #### method MainViewModel.ExpandHistory
-- Location: src/JustAnotherGitGui/ViewModels/MainViewModel.cs:89
+- Location: src/JustAnotherGitGui/ViewModels/MainViewModel.cs:113
 - Namespace: JustAnotherGitGui.ViewModels
 - Anchor: [RelayCommand] public void ExpandHistory() { FullHistory = !FullHistory; HistoryOpen = true; }
 
 #### method MainViewModel.MoreHistory
-- Location: src/JustAnotherGitGui/ViewModels/MainViewModel.cs:90
+- Location: src/JustAnotherGitGui/ViewModels/MainViewModel.cs:114
 - Namespace: JustAnotherGitGui.ViewModels
 - Anchor: [RelayCommand] public Task MoreHistory() => Run("History", ct => LoadPage(new Repository(Root, ct)), false);
 
 #### method MainViewModel.LoadPage
-- Location: src/JustAnotherGitGui/ViewModels/MainViewModel.cs:92
+- Location: src/JustAnotherGitGui/ViewModels/MainViewModel.cs:116
 - Namespace: JustAnotherGitGui.ViewModels
 - Anchor: private async Task LoadPage(Repository repo)
 
 #### method MainViewModel.Filtered
-- Location: src/JustAnotherGitGui/ViewModels/MainViewModel.cs:128
+- Location: src/JustAnotherGitGui/ViewModels/MainViewModel.cs:153
 - Namespace: JustAnotherGitGui.ViewModels
 - Anchor: private Change[] Filtered(Change[] files, Change[] previous)
-- Called-by: MainViewModel.UpdateVisibleFiles (src/JustAnotherGitGui/ViewModels/MainViewModel.cs:165)
+- Summary: Narrows working or staged files while reusing the existing array if visible changes are identical.
+- Tags: filter, stage, filtrera
+- Called-by: MainViewModel.UpdateVisibleFiles (src/JustAnotherGitGui/ViewModels/MainViewModel.cs:196)
 
 #### method MainViewModel.OnBusyChanged
-- Location: src/JustAnotherGitGui/ViewModels/MainViewModel.cs:136
+- Location: src/JustAnotherGitGui/ViewModels/MainViewModel.cs:161
 - Namespace: JustAnotherGitGui.ViewModels
-- Anchor: partial void OnBusyChanged(bool value) => CommitCommand.NotifyCanExecuteChanged();
+- Anchor: partial void OnBusyChanged(bool value) => UpdateCommit();
 
 #### method MainViewModel.OnSummaryChanged
-- Location: src/JustAnotherGitGui/ViewModels/MainViewModel.cs:137
+- Location: src/JustAnotherGitGui/ViewModels/MainViewModel.cs:167
 - Namespace: JustAnotherGitGui.ViewModels
 - Anchor: partial void OnSummaryChanged(string value)
 
 #### method MainViewModel.OnBodyChanged
-- Location: src/JustAnotherGitGui/ViewModels/MainViewModel.cs:142
+- Location: src/JustAnotherGitGui/ViewModels/MainViewModel.cs:172
 - Namespace: JustAnotherGitGui.ViewModels
 - Anchor: partial void OnBodyChanged(string value) { if (Active != null) Active.Body = value; }
 
 #### method MainViewModel.OnFilterChanged
-- Location: src/JustAnotherGitGui/ViewModels/MainViewModel.cs:143
+- Location: src/JustAnotherGitGui/ViewModels/MainViewModel.cs:173
 - Namespace: JustAnotherGitGui.ViewModels
 - Anchor: partial void OnFilterChanged(string value)
 
 #### method MainViewModel.OnRowsChanged
-- Location: src/JustAnotherGitGui/ViewModels/MainViewModel.cs:151
+- Location: src/JustAnotherGitGui/ViewModels/MainViewModel.cs:181
 - Namespace: JustAnotherGitGui.ViewModels
 - Anchor: partial void OnRowsChanged(PatchRow[] value)
 
 #### method MainViewModel.OnSplitChanged
-- Location: src/JustAnotherGitGui/ViewModels/MainViewModel.cs:156
+- Location: src/JustAnotherGitGui/ViewModels/MainViewModel.cs:186
 - Namespace: JustAnotherGitGui.ViewModels
 - Anchor: partial void OnSplitChanged(bool value) => Render();
 
 #### method MainViewModel.OnSelectedChanged
-- Location: src/JustAnotherGitGui/ViewModels/MainViewModel.cs:157
+- Location: src/JustAnotherGitGui/ViewModels/MainViewModel.cs:188
 - Namespace: JustAnotherGitGui.ViewModels
 - Anchor: partial void OnSelectedChanged(Change? value)
 
 #### method MainViewModel.Render
-- Location: src/JustAnotherGitGui/ViewModels/MainViewModel.cs:191
+- Location: src/JustAnotherGitGui/ViewModels/MainViewModel.cs:229
 - Namespace: JustAnotherGitGui.ViewModels
-- Anchor: private void Render() => (Rows, PreviewNotice) = PatchRow.Preview(patch, Split);
+- Anchor: private void Render() => (Rows, PreviewNotice) = PatchRow.Preview(patch, Split, ShowPatchMetadata);
+- Summary: Renders the current working patch with split mode and optional file headers.
+- Tags: patch, diff metadata
+- Calls: PatchRow.Preview (src/JustAnotherGitGui/Models/Patch.cs:7)
 
 #### method MainViewModel.Preview
-- Location: src/JustAnotherGitGui/ViewModels/MainViewModel.cs:200
-- Namespace: JustAnotherGitGui.ViewModels
-- Anchor: private async Task Preview(Change? file, bool refresh = false)
-- Summary: Cancels the previous request and displays only the selected file's patch.
-- Tags: selection, filbyte, förhandsvisning
-- Calls: Repository.Diff (src/JustAnotherGitGui/Services/Repository.cs:50)
-- Called-by: MainViewModel.Refresh (src/JustAnotherGitGui/ViewModels/MainViewModel.cs:295)
-
-#### method MainViewModel.Report
-- Location: src/JustAnotherGitGui/ViewModels/MainViewModel.cs:230
-- Namespace: JustAnotherGitGui.ViewModels
-- Anchor: public void Report(string message, bool error = false)
-- Called-by: MainWindow.EditConflict (src/JustAnotherGitGui/Views/ConflictEditor.cs:41)
-
-#### method MainViewModel.Run
 - Location: src/JustAnotherGitGui/ViewModels/MainViewModel.cs:238
 - Namespace: JustAnotherGitGui.ViewModels
-- Anchor: public async Task Run(string label, Func<CancellationToken, Task> work, bool refresh = true)
-- Called-by: MainWindow.EditConflict (src/JustAnotherGitGui/Views/ConflictEditor.cs:41), MainWindow.OpenFolder (src/JustAnotherGitGui/Views/MainWindow.axaml.cs:199), MainWindow.WelcomeDrop (src/JustAnotherGitGui/Views/MainWindow.axaml.cs:224), MainWindow.Clone (src/JustAnotherGitGui/Views/RepositoryActions.cs:9), MainWindow.GitHubMenu (src/JustAnotherGitGui/Views/GitHubActions.cs:55), MainViewModel.Start (src/JustAnotherGitGui/ViewModels/MainViewModel.cs:356)
+- Anchor: private async Task Preview(Change? file, bool refresh = false, CancellationToken token = default)
+- Summary: Cancels a superseded preview and links Git diff cancellation to the parent refresh.
+- Tags: selection, filbyte, förhandsvisning, diff, preview, avbryt, cancellation
+- Calls: Repository.Diff (src/JustAnotherGitGui/Services/Repository.cs:82)
+- Called-by: MainViewModel.Refresh (src/JustAnotherGitGui/ViewModels/MainViewModel.cs:362)
+
+#### method MainViewModel.Report
+- Location: src/JustAnotherGitGui/ViewModels/MainViewModel.cs:275
+- Namespace: JustAnotherGitGui.ViewModels
+- Anchor: public void Report(string message, bool error = false)
+- Summary: Masks the current GitHub token and sensitive error fields before adding a message to the bounded session log.
+- Tags: activity, status, aktivitetslogg
+- Calls: FailureLog.Redact (src/JustAnotherGitGui/Services/FailureLog.cs:24)
+- Called-by: MainWindow.EditConflict (src/JustAnotherGitGui/Views/ConflictEditor.cs:41), MainViewModel.Run (src/JustAnotherGitGui/ViewModels/MainViewModel.cs:286)
+
+#### method MainViewModel.Run
+- Location: src/JustAnotherGitGui/ViewModels/MainViewModel.cs:286
+- Namespace: JustAnotherGitGui.ViewModels
+- Anchor: public async Task Run(string label, Func<CancellationToken, Task> work, bool refresh = true, bool reportProgress = true)
+- Summary: Reports cancellable operations, optionally remembers failed action names, then refreshes repository state.
+- Tags: operation, error handling, fel
+- Calls: MainViewModel.Report (src/JustAnotherGitGui/ViewModels/MainViewModel.cs:275), Storage.Failures (src/JustAnotherGitGui/Services/Storage.cs:16), FailureLog.Record (src/JustAnotherGitGui/Services/FailureLog.cs:32), MainViewModel.Refresh (src/JustAnotherGitGui/ViewModels/MainViewModel.cs:362)
+- Called-by: MainWindow.EditConflict (src/JustAnotherGitGui/Views/ConflictEditor.cs:41), MainWindow.OpenFolder (src/JustAnotherGitGui/Views/MainWindow.axaml.cs:200), MainWindow.WelcomeDrop (src/JustAnotherGitGui/Views/MainWindow.axaml.cs:225), MainWindow.Clone (src/JustAnotherGitGui/Views/RepositoryActions.cs:9), MainWindow.GitHubMenu (src/JustAnotherGitGui/Views/GitHubActions.cs:58), MainViewModel.Start (src/JustAnotherGitGui/ViewModels/MainViewModel.cs:433), MainViewModel.RefreshOnFocus (src/JustAnotherGitGui/ViewModels/MainViewModel.cs:333), MainViewModel.Use (src/JustAnotherGitGui/ViewModels/MainViewModel.cs:321)
 
 #### method MainViewModel.Use
-- Location: src/JustAnotherGitGui/ViewModels/MainViewModel.cs:265
+- Location: src/JustAnotherGitGui/ViewModels/MainViewModel.cs:321
 - Namespace: JustAnotherGitGui.ViewModels
 - Anchor: public Task Use(string label, Func<Repository, Task> work) =>
-- Called-by: MainWindow.EditConflict (src/JustAnotherGitGui/Views/ConflictEditor.cs:41), MainViewModel.Commit (src/JustAnotherGitGui/ViewModels/MainViewModel.cs:271), MainWindow.MoveCommit (src/JustAnotherGitGui/Views/CommitActions.cs:50)
+- Summary: Runs a Git action after checking the active tab and its original checkout location.
+- Tags: gitdir, flik, verifiering
+- Calls: Tab.CheckedRepository (src/JustAnotherGitGui/ViewModels/MainViewModel.cs:17), MainViewModel.Run (src/JustAnotherGitGui/ViewModels/MainViewModel.cs:286)
+- Called-by: MainWindow.EditConflict (src/JustAnotherGitGui/Views/ConflictEditor.cs:41), MainViewModel.Commit (src/JustAnotherGitGui/ViewModels/MainViewModel.cs:335), MainWindow.MoveCommit (src/JustAnotherGitGui/Views/CommitActions.cs:50)
 
 #### method MainViewModel.Cancel
-- Location: src/JustAnotherGitGui/ViewModels/MainViewModel.cs:268
+- Location: src/JustAnotherGitGui/ViewModels/MainViewModel.cs:330
 - Namespace: JustAnotherGitGui.ViewModels
 - Anchor: [RelayCommand] public void Cancel() => operation?.Cancel();
 
 #### method MainViewModel.Reload
-- Location: src/JustAnotherGitGui/ViewModels/MainViewModel.cs:269
+- Location: src/JustAnotherGitGui/ViewModels/MainViewModel.cs:331
 - Namespace: JustAnotherGitGui.ViewModels
 - Anchor: [RelayCommand] public Task Reload() => HasRepo ? Run("Refresh", Refresh, false) : Task.CompletedTask;
 
 #### method MainViewModel.Commit
-- Location: src/JustAnotherGitGui/ViewModels/MainViewModel.cs:271
+- Location: src/JustAnotherGitGui/ViewModels/MainViewModel.cs:335
 - Namespace: JustAnotherGitGui.ViewModels
 - Anchor: public Task Commit() => !CanCommit ? Task.CompletedTask : Use("Commit", async repo =>
-- Summary: Shares the main branch warning between the button and shortcut and clears drafts only after a successful commit.
-- Tags: merge, commit, konfliktspärr, guard, warning, draft, ctrl enter, varning, main, master
-- Calls: MainViewModel.Use (src/JustAnotherGitGui/ViewModels/MainViewModel.cs:265), Repository.Commit (src/JustAnotherGitGui/Services/Repository.cs:105), Repository.ReviewMainCommit (src/JustAnotherGitGui/Services/Repository.cs:89)
-- Called-by: WindowTests.CommitWarningSupportsCancellationAndBothDestinations (tests/JustAnotherGitGui.Tests/CommitWindowTests.cs:20), WindowTests.CommitWarningKeepsAPendingMergeOnItsOwnBranch (tests/JustAnotherGitGui.Tests/CommitWindowTests.cs:111), WorkspaceTests.CommitWarningProtectsTheFirstCommitAndRetainsDraftAfterRejection (tests/JustAnotherGitGui.Tests/WorkspaceTests.cs:201), WorkspaceTests.CommitWarningStopsWhenBranchOrStagedContentsChange (tests/JustAnotherGitGui.Tests/WorkspaceTests.cs:242), WorkspaceTests.ExternalCheckoutCannotBypassTheCommitWarning (tests/JustAnotherGitGui.Tests/WorkspaceTests.cs:275)
+- Summary: Passes the displayed state to Git even when branch warnings are off and preserves drafts on rejection.
+- Tags: merge, commit, konfliktspärr, guard, warning, draft, ctrl enter, varning, main, master, index, utkast
+- Calls: MainViewModel.Use (src/JustAnotherGitGui/ViewModels/MainViewModel.cs:321), Repository.Commit (src/JustAnotherGitGui/Services/Repository.cs:175), Repository.CheckCommit (src/JustAnotherGitGui/Services/Repository.cs:163)
+- Called-by: WindowTests.CommitWarningSupportsCancellationAndBothDestinations (tests/JustAnotherGitGui.Tests/CommitWindowTests.cs:20), WindowTests.CommitWarningKeepsAPendingMergeOnItsOwnBranch (tests/JustAnotherGitGui.Tests/CommitWindowTests.cs:111), WorkspaceTests.CommitWarningProtectsTheFirstCommitAndRetainsDraftAfterRejection (tests/JustAnotherGitGui.Tests/WorkspaceTests.cs:228), WorkspaceTests.CommitWarningStopsWhenBranchOrStagedContentsChange (tests/JustAnotherGitGui.Tests/WorkspaceTests.cs:269), WorkspaceTests.ExternalCheckoutCannotBypassTheCommitWarning (tests/JustAnotherGitGui.Tests/WorkspaceTests.cs:302)
 
 #### method MainViewModel.Toggle
-- Location: src/JustAnotherGitGui/ViewModels/MainViewModel.cs:286
+- Location: src/JustAnotherGitGui/ViewModels/MainViewModel.cs:353
 - Namespace: JustAnotherGitGui.ViewModels
 - Anchor: public Task Toggle(IEnumerable<Change> selection)
-- Called-by: MainWindow.ToggleFile (src/JustAnotherGitGui/Views/MainWindow.axaml.cs:264)
+- Called-by: MainWindow.ToggleFile (src/JustAnotherGitGui/Views/MainWindow.axaml.cs:265)
 
 #### method MainViewModel.Refresh
-- Location: src/JustAnotherGitGui/ViewModels/MainViewModel.cs:295
+- Location: src/JustAnotherGitGui/ViewModels/MainViewModel.cs:362
 - Namespace: JustAnotherGitGui.ViewModels
 - Anchor: public async Task Refresh(CancellationToken token)
-- Summary: Updates status and history while preserving the selection and rechecking the file even when its status is identical.
-- Tags: prestanda, uppdatering, selection
-- Calls: Repository.Status (src/JustAnotherGitGui/Services/Repository.cs:16), MainViewModel.Preview (src/JustAnotherGitGui/ViewModels/MainViewModel.cs:200)
+- Summary: Keeps file selection, awaits cancellable previews and reloads recent history when the shown tip differs.
+- Tags: prestanda, uppdatering, selection, refresh, avbryt, diff, history
+- Calls: Repository.Status (src/JustAnotherGitGui/Services/Repository.cs:34), MainViewModel.Preview (src/JustAnotherGitGui/ViewModels/MainViewModel.cs:238)
+- Called-by: MainViewModel.Run (src/JustAnotherGitGui/ViewModels/MainViewModel.cs:286), MainViewModel.RefreshOnFocus (src/JustAnotherGitGui/ViewModels/MainViewModel.cs:333)
 
 #### method MainViewModel.Select
-- Location: src/JustAnotherGitGui/ViewModels/MainViewModel.cs:321
+- Location: src/JustAnotherGitGui/ViewModels/MainViewModel.cs:398
 - Namespace: JustAnotherGitGui.ViewModels
 - Anchor: public void Select(Tab? tab)
 
 #### method MainViewModel.SwitchTo
-- Location: src/JustAnotherGitGui/ViewModels/MainViewModel.cs:341
+- Location: src/JustAnotherGitGui/ViewModels/MainViewModel.cs:418
 - Namespace: JustAnotherGitGui.ViewModels
 - Anchor: public Task SwitchTo(Tab tab) => Run("Switch repository", _ =>
 
 #### method MainViewModel.Open
-- Location: src/JustAnotherGitGui/ViewModels/MainViewModel.cs:347
+- Location: src/JustAnotherGitGui/ViewModels/MainViewModel.cs:424
 - Namespace: JustAnotherGitGui.ViewModels
-- Anchor: public async Task Open(string path, CancellationToken token)
-- Called-by: MainWindow.OpenLocalFolder (src/JustAnotherGitGui/Views/MainWindow.axaml.cs:205), MainWindow.CloneInto (src/JustAnotherGitGui/Views/RepositoryActions.cs:15), MainViewModel.Start (src/JustAnotherGitGui/ViewModels/MainViewModel.cs:356)
+- Anchor: public async Task Open(string path, CancellationToken token, bool requireRoot = false)
+- Summary: Locates an explicitly selected folder or requires an exact saved checkout before restoring its tab.
+- Tags: session, tab, flik, checkout, flikar, reporot
+- Calls: Repository.FindRoot (src/JustAnotherGitGui/Services/Repository.cs:10), Repository.Locate (src/JustAnotherGitGui/Services/Repository.cs:13)
+- Called-by: MainWindow.OpenLocalFolder (src/JustAnotherGitGui/Views/MainWindow.axaml.cs:206), MainWindow.CloneInto (src/JustAnotherGitGui/Views/RepositoryActions.cs:15), MainViewModel.Start (src/JustAnotherGitGui/ViewModels/MainViewModel.cs:433)
 
 #### method MainViewModel.Start
-- Location: src/JustAnotherGitGui/ViewModels/MainViewModel.cs:356
+- Location: src/JustAnotherGitGui/ViewModels/MainViewModel.cs:433
 - Namespace: JustAnotherGitGui.ViewModels
 - Anchor: public async Task Start(string? folder)
-- Summary: Restores settings and tabs, opens the requested folder and reports readiness for an empty session.
-- Tags: startup, restore, welcome, tabs, session, startsida, återställ
-- Calls: MainViewModel.Open (src/JustAnotherGitGui/ViewModels/MainViewModel.cs:347), MainViewModel.Run (src/JustAnotherGitGui/ViewModels/MainViewModel.cs:238), MainViewModel.LoadSignIn (src/JustAnotherGitGui/ViewModels/MainViewModel.cs:402)
+- Summary: Restores settings, tabs and sign-in preferences before enabling session saves, protecting interrupted restores.
+- Tags: startup, restore, welcome, tabs, session, startsida, återställ, recovery, återställning
+- Calls: MainViewModel.Open (src/JustAnotherGitGui/ViewModels/MainViewModel.cs:424), MainViewModel.Run (src/JustAnotherGitGui/ViewModels/MainViewModel.cs:286), MainViewModel.LoadSignIn (src/JustAnotherGitGui/ViewModels/MainViewModel.cs:508)
+- Called-by: App.OnFrameworkInitializationCompleted (src/JustAnotherGitGui/Program.cs:52)
 
 #### method MainViewModel.Save
-- Location: src/JustAnotherGitGui/ViewModels/MainViewModel.cs:396
+- Location: src/JustAnotherGitGui/ViewModels/MainViewModel.cs:500
 - Namespace: JustAnotherGitGui.ViewModels
 - Anchor: public void Save()
+- Summary: Persists open tabs, active path and credential preference after a valid startup.
+- Tags: session, save, flikar
+- Calls: Storage.Write (src/JustAnotherGitGui/Services/Storage.cs:60)
+- Called-by: MainViewModel.Close (src/JustAnotherGitGui/ViewModels/MainViewModel.cs:493)
 
 #### method MainViewModel.Configure
-- Location: src/JustAnotherGitGui/ViewModels/MainViewModel.cs:448
+- Location: src/JustAnotherGitGui/ViewModels/MainViewModel.cs:554
 - Namespace: JustAnotherGitGui.ViewModels
 - Anchor: public void Configure(Preferences preferences)
-- Called-by: MainWindow.Settings (src/JustAnotherGitGui/Views/MainWindow.axaml.cs:314)
+- Summary: Applies saved preferences while protecting unreadable settings against replacement.
+- Tags: preferences, file tree, inställningar
+- Calls: Storage.Write (src/JustAnotherGitGui/Services/Storage.cs:60)
+- Called-by: MainWindow.Settings (src/JustAnotherGitGui/Views/MainWindow.axaml.cs:318)
 
 #### method MainViewModel.Inspect
-- Location: src/JustAnotherGitGui/ViewModels/MainViewModel.cs:62
+- Location: src/JustAnotherGitGui/ViewModels/MainViewModel.cs:86
 - Namespace: JustAnotherGitGui.ViewModels
 - Anchor: public void Inspect(string hash)
 
 #### method MainViewModel.OnFullHistoryChanged
-- Location: src/JustAnotherGitGui/ViewModels/MainViewModel.cs:68
+- Location: src/JustAnotherGitGui/ViewModels/MainViewModel.cs:92
 - Namespace: JustAnotherGitGui.ViewModels
 - Anchor: partial void OnFullHistoryChanged(bool value)
 - Tags: graf, historik
 - Calls: HistoryViewModel.Show, HistoryViewModel.Close
 
 #### method MainViewModel.UpdateVisibleFiles
-- Location: src/JustAnotherGitGui/ViewModels/MainViewModel.cs:165
+- Location: src/JustAnotherGitGui/ViewModels/MainViewModel.cs:196
 - Namespace: JustAnotherGitGui.ViewModels
 - Anchor: private void UpdateVisibleFiles()
 - Summary: Updates both file lists before notifying bindings.
 - Tags: performance, prestanda, workspace
-- Calls: MainViewModel.Filtered (src/JustAnotherGitGui/ViewModels/MainViewModel.cs:128)
-- Called-by: MainViewModel.SetState (src/JustAnotherGitGui/ViewModels/MainViewModel.cs:173)
+- Calls: MainViewModel.Filtered (src/JustAnotherGitGui/ViewModels/MainViewModel.cs:153)
+- Called-by: MainViewModel.SetState (src/JustAnotherGitGui/ViewModels/MainViewModel.cs:210)
 
 #### method MainViewModel.SetState
-- Location: src/JustAnotherGitGui/ViewModels/MainViewModel.cs:173
+- Location: src/JustAnotherGitGui/ViewModels/MainViewModel.cs:210
 - Namespace: JustAnotherGitGui.ViewModels
 - Anchor: private void SetState(Snapshot state)
 - Summary: Retains unchanged file lists on refresh while publishing current branch, merge and tracking state.
 - Tags: performance, prestanda, workspace
-- Calls: MainViewModel.UpdateVisibleFiles (src/JustAnotherGitGui/ViewModels/MainViewModel.cs:165)
+- Calls: MainViewModel.UpdateVisibleFiles (src/JustAnotherGitGui/ViewModels/MainViewModel.cs:196)
 
 #### method MainViewModel.ClearPreview
-- Location: src/JustAnotherGitGui/ViewModels/MainViewModel.cs:193
+- Location: src/JustAnotherGitGui/ViewModels/MainViewModel.cs:231
 - Namespace: JustAnotherGitGui.ViewModels
 - Anchor: private void ClearPreview(string notice = "")
 
 #### method MainViewModel.ApplyView
-- Location: src/JustAnotherGitGui/ViewModels/MainViewModel.cs:442
+- Location: src/JustAnotherGitGui/ViewModels/MainViewModel.cs:548
 - Namespace: JustAnotherGitGui.ViewModels
 - Anchor: private void ApplyView()
 
 #### method MainViewModel.LoadSignIn
-- Location: src/JustAnotherGitGui/ViewModels/MainViewModel.cs:402
+- Location: src/JustAnotherGitGui/ViewModels/MainViewModel.cs:508
 - Namespace: JustAnotherGitGui.ViewModels
 - Anchor: public async Task LoadSignIn(CancellationToken ct)
 - Summary: Restores the remembered GitHub account locally and clears the preference when the entry is missing.
 - Tags: restart, GitHub, omstart, nyckelring
 - Calls: IAccountStore.Load (src/JustAnotherGitGui/Services/AccountStore.cs:9)
-- Called-by: MainWindow.GitHubMenu (src/JustAnotherGitGui/Views/GitHubActions.cs:55), MainViewModel.Start (src/JustAnotherGitGui/ViewModels/MainViewModel.cs:356)
+- Called-by: MainWindow.GitHubMenu (src/JustAnotherGitGui/Views/GitHubActions.cs:58), MainViewModel.Start (src/JustAnotherGitGui/ViewModels/MainViewModel.cs:433)
 
 #### method MainViewModel.SignIn
-- Location: src/JustAnotherGitGui/ViewModels/MainViewModel.cs:409
+- Location: src/JustAnotherGitGui/ViewModels/MainViewModel.cs:515
 - Namespace: JustAnotherGitGui.ViewModels
 - Anchor: public async Task SignIn(Account user, bool remember, CancellationToken ct)
 - Summary: Keeps a GitHub session in memory and persists it only on request, reporting keyring failures.
 - Tags: GitHub, inloggning
 - Calls: IAccountStore.Save (src/JustAnotherGitGui/Services/AccountStore.cs:10)
-- Called-by: MainWindow.GitHubMenu (src/JustAnotherGitGui/Views/GitHubActions.cs:55)
+- Called-by: MainWindow.GitHubMenu (src/JustAnotherGitGui/Views/GitHubActions.cs:58)
 
 #### method MainViewModel.SignOut
-- Location: src/JustAnotherGitGui/ViewModels/MainViewModel.cs:426
+- Location: src/JustAnotherGitGui/ViewModels/MainViewModel.cs:532
 - Namespace: JustAnotherGitGui.ViewModels
 - Anchor: public async Task SignOut(CancellationToken ct)
 - Summary: Ends the local session and removes the saved credential when applicable.
 - Tags: GitHub, utloggning
 - Calls: IAccountStore.Delete (src/JustAnotherGitGui/Services/AccountStore.cs:11)
-- Called-by: MainWindow.GitHubMenu (src/JustAnotherGitGui/Views/GitHubActions.cs:55)
+- Called-by: MainWindow.GitHubMenu (src/JustAnotherGitGui/Views/GitHubActions.cs:58)
+
+#### method MainViewModel.VisibleCount
+- Location: src/JustAnotherGitGui/ViewModels/MainViewModel.cs:56
+- Namespace: JustAnotherGitGui.ViewModels
+- Anchor: private static string VisibleCount(int count, int total) => count == total ? count.ToString() : $"{count}/{total}";
+- Summary: Shows matching and total counts when a filter hides paths.
+- Tags: filtered count, antal
+
+#### method MainViewModel.UpdateCommit
+- Location: src/JustAnotherGitGui/ViewModels/MainViewModel.cs:162
+- Namespace: JustAnotherGitGui.ViewModels
+- Anchor: private void UpdateCommit()
+- Summary: Updates commit command availability and the explanation for its current state.
+- Tags: tooltip, commit, hjälptext
+
+#### method MainViewModel.Close
+- Location: src/JustAnotherGitGui/ViewModels/MainViewModel.cs:493
+- Namespace: JustAnotherGitGui.ViewModels
+- Anchor: public void Close()
+- Summary: Saves the session and cancels active preview and history work on window close.
+- Tags: shutdown, stäng, windows
+- Calls: MainViewModel.Save (src/JustAnotherGitGui/ViewModels/MainViewModel.cs:500), HistoryViewModel.Close (src/JustAnotherGitGui/ViewModels/HistoryViewModel.cs:42)
+
+#### method MainViewModel.RefreshOnFocus
+- Location: src/JustAnotherGitGui/ViewModels/MainViewModel.cs:333
+- Namespace: JustAnotherGitGui.ViewModels
+- Anchor: public Task RefreshOnFocus() => Run("Refresh", Refresh, refresh: false, reportProgress: false);
+- Summary: Refreshes silently on activation to preserve action feedback across modal dialogs.
+- Tags: focus, refresh, uppdatera
+- Calls: MainViewModel.Run (src/JustAnotherGitGui/ViewModels/MainViewModel.cs:286), MainViewModel.Refresh (src/JustAnotherGitGui/ViewModels/MainViewModel.cs:362)
+
+#### method MainViewModel.OnShowPatchMetadataChanged
+- Location: src/JustAnotherGitGui/ViewModels/MainViewModel.cs:187
+- Namespace: JustAnotherGitGui.ViewModels
+- Anchor: partial void OnShowPatchMetadataChanged(bool value) => Render();
+
+#### method Tab.CheckedRepository
+- Location: src/JustAnotherGitGui/ViewModels/MainViewModel.cs:17
+- Namespace: JustAnotherGitGui.ViewModels
+- Anchor: internal async Task<Repository> CheckedRepository(CancellationToken token)
+- Summary: Verifies that Git still uses the expected root and administrative directory for this tab.
+- Tags: flik, fel arbetskopia
+- Calls: Repository.CheckLocation (src/JustAnotherGitGui/Services/Repository.cs:24)
+- Called-by: MainWindow.PullRequest (src/JustAnotherGitGui/Views/GitHubActions.cs:15), MainViewModel.Use (src/JustAnotherGitGui/ViewModels/MainViewModel.cs:321)
 
 ## src/JustAnotherGitGui/Views/MainWindow.axaml.cs
 
@@ -742,55 +885,58 @@
 - Location: src/JustAnotherGitGui/Views/MainWindow.axaml.cs:147
 - Namespace: JustAnotherGitGui.Views
 - Anchor: private void UpdatePatchTemplate()
+- Summary: Applies wrapping and the current file status to each patch row without changing the chosen comparison mode.
+- Tags: diff, cansplit, helbredd
+- Calls: PatchVisuals.RenderRow (src/JustAnotherGitGui/Views/PatchVisuals.cs:31)
 
 #### method MainWindow.Shortcut
-- Location: src/JustAnotherGitGui/Views/MainWindow.axaml.cs:153
+- Location: src/JustAnotherGitGui/Views/MainWindow.axaml.cs:154
 - Namespace: JustAnotherGitGui.Views
 - Anchor: private async void Shortcut(object? sender, KeyEventArgs e)
 - Summary: Routes open and clone shortcuts only on the welcome page and preserves workspace shortcuts and cancellation.
 - Tags: shortcut, keyboard, startsida, ctrl o, kortkommandon
-- Calls: MainWindow.OpenFolder (src/JustAnotherGitGui/Views/MainWindow.axaml.cs:199), MainWindow.Clone (src/JustAnotherGitGui/Views/RepositoryActions.cs:9)
+- Calls: MainWindow.OpenFolder (src/JustAnotherGitGui/Views/MainWindow.axaml.cs:200), MainWindow.Clone (src/JustAnotherGitGui/Views/RepositoryActions.cs:9)
 - Called-by: WindowTests.WelcomeOffersLocalCloneAndGitHubActionsOnlyBeforeOpening (tests/JustAnotherGitGui.Tests/WelcomeTests.cs:19)
 
 #### method MainWindow.CloseTab
-- Location: src/JustAnotherGitGui/Views/MainWindow.axaml.cs:182
+- Location: src/JustAnotherGitGui/Views/MainWindow.axaml.cs:183
 - Namespace: JustAnotherGitGui.Views
 - Anchor: private async void CloseTab(object? sender, RoutedEventArgs e)
 
 #### method MainWindow.OpenFolder
-- Location: src/JustAnotherGitGui/Views/MainWindow.axaml.cs:199
+- Location: src/JustAnotherGitGui/Views/MainWindow.axaml.cs:200
 - Namespace: JustAnotherGitGui.Views
 - Anchor: private async void OpenFolder(object? sender, RoutedEventArgs e) => await VM.Run("Open", async ct =>
 - Summary: Opens a chosen local repository and reports cancellation without changing tabs.
 - Tags: folder, welcome, open, browse, öppna mapp
-- Calls: MainViewModel.Run (src/JustAnotherGitGui/ViewModels/MainViewModel.cs:238), MainWindow.OpenLocalFolder (src/JustAnotherGitGui/Views/MainWindow.axaml.cs:205)
-- Called-by: Welcome (src/JustAnotherGitGui/Views/MainWindow.axaml:290), MainWindow.Shortcut (src/JustAnotherGitGui/Views/MainWindow.axaml.cs:153)
+- Calls: MainViewModel.Run (src/JustAnotherGitGui/ViewModels/MainViewModel.cs:286), MainWindow.OpenLocalFolder (src/JustAnotherGitGui/Views/MainWindow.axaml.cs:206)
+- Called-by: Welcome (src/JustAnotherGitGui/Views/MainWindow.axaml:290), MainWindow.Shortcut (src/JustAnotherGitGui/Views/MainWindow.axaml.cs:154)
 
 #### method MainWindow.FileSelected
-- Location: src/JustAnotherGitGui/Views/MainWindow.axaml.cs:240
+- Location: src/JustAnotherGitGui/Views/MainWindow.axaml.cs:241
 - Namespace: JustAnotherGitGui.Views
 - Anchor: private void FileSelected(Change selected)
 
 #### method MainWindow.ToggleSelection
-- Location: src/JustAnotherGitGui/Views/MainWindow.axaml.cs:248
+- Location: src/JustAnotherGitGui/Views/MainWindow.axaml.cs:249
 - Namespace: JustAnotherGitGui.Views
 - Anchor: private Task ToggleSelection()
 
 #### method MainWindow.DoubleStage
-- Location: src/JustAnotherGitGui/Views/MainWindow.axaml.cs:258
+- Location: src/JustAnotherGitGui/Views/MainWindow.axaml.cs:259
 - Namespace: JustAnotherGitGui.Views
 - Anchor: private async void DoubleStage(object? sender, TappedEventArgs e)
 
 #### method MainWindow.ToggleFile
-- Location: src/JustAnotherGitGui/Views/MainWindow.axaml.cs:264
+- Location: src/JustAnotherGitGui/Views/MainWindow.axaml.cs:265
 - Namespace: JustAnotherGitGui.Views
 - Anchor: private async void ToggleFile(IFileRow row)
 - Summary: Sends explicit folder paths to Git through the existing selection checks or opens a single conflict.
 - Tags: file tree, trädvy, ändrade filer
-- Calls: MainViewModel.Toggle (src/JustAnotherGitGui/ViewModels/MainViewModel.cs:286)
+- Calls: MainViewModel.Toggle (src/JustAnotherGitGui/ViewModels/MainViewModel.cs:353)
 
 #### method MainWindow.InspectCommit
-- Location: src/JustAnotherGitGui/Views/MainWindow.axaml.cs:270
+- Location: src/JustAnotherGitGui/Views/MainWindow.axaml.cs:271
 - Namespace: JustAnotherGitGui.Views
 - Anchor: private void InspectCommit(object? sender, RoutedEventArgs e)
 - Summary: Opens a recent commit directly in All history.
@@ -798,64 +944,73 @@
 - Calls: MainViewModel.Inspect
 
 #### method MainWindow.StageAll
-- Location: src/JustAnotherGitGui/Views/MainWindow.axaml.cs:275
+- Location: src/JustAnotherGitGui/Views/MainWindow.axaml.cs:276
 - Namespace: JustAnotherGitGui.Views
-- Anchor: private async void StageAll(object? sender, RoutedEventArgs e) => await VM.Toggle(VM.Pending.Where(c => c.Code != 'U'));
+- Anchor: private async void StageAll(object? sender, RoutedEventArgs e) => await VM.Toggle(VM.Pending);
 
 #### method MainWindow.UnstageAll
-- Location: src/JustAnotherGitGui/Views/MainWindow.axaml.cs:276
+- Location: src/JustAnotherGitGui/Views/MainWindow.axaml.cs:277
 - Namespace: JustAnotherGitGui.Views
 - Anchor: private async void UnstageAll(object? sender, RoutedEventArgs e) => await VM.Toggle(VM.Staged);
 
 #### method MainWindow.Prefix
-- Location: src/JustAnotherGitGui/Views/MainWindow.axaml.cs:278
+- Location: src/JustAnotherGitGui/Views/MainWindow.axaml.cs:279
 - Namespace: JustAnotherGitGui.Views
 - Anchor: private void Prefix(object? sender, SelectionChangedEventArgs e)
+- Summary: Applies the selected Conventional Commit prefix and refocuses the summary.
+- Tags: prefix, scope, rubrik
+- Calls: Repository.ApplyPrefix (src/JustAnotherGitGui/Services/Repository.cs:147)
 
 #### method MainWindow.Discard
-- Location: src/JustAnotherGitGui/Views/MainWindow.axaml.cs:287
+- Location: src/JustAnotherGitGui/Views/MainWindow.axaml.cs:288
 - Namespace: JustAnotherGitGui.Views
 - Anchor: private async void Discard(object? sender, RoutedEventArgs e)
 - Summary: Confirms file removal or restoration and reports cancellation.
 - Tags: confirmation, discard
-- Calls: Repository.PrepareDiscard (src/JustAnotherGitGui/Services/Repository.cs:184), Repository.Discard (src/JustAnotherGitGui/Services/Repository.cs:213)
+- Calls: Repository.PrepareDiscard (src/JustAnotherGitGui/Services/Repository.cs:261), Repository.Discard (src/JustAnotherGitGui/Services/Repository.cs:290)
 
 #### method MainWindow.Undo
-- Location: src/JustAnotherGitGui/Views/MainWindow.axaml.cs:308
+- Location: src/JustAnotherGitGui/Views/MainWindow.axaml.cs:309
 - Namespace: JustAnotherGitGui.Views
 - Anchor: private async void Undo(object? sender, RoutedEventArgs e) => await VM.Use("Undo", async repo =>
+- Summary: Captures the displayed branch and commit before asking for confirmation.
+- Tags: undo, ångra, branch, dialog
+- Calls: Repository.Undo (src/JustAnotherGitGui/Services/Repository.cs:189)
 
 #### method MainWindow.Settings
-- Location: src/JustAnotherGitGui/Views/MainWindow.axaml.cs:314
+- Location: src/JustAnotherGitGui/Views/MainWindow.axaml.cs:318
 - Namespace: JustAnotherGitGui.Views
 - Anchor: private async void Settings(object? sender, RoutedEventArgs e)
 - Summary: Edits focus refresh, main and master warnings, Conventional Commits and custom scopes.
 - Tags: settings, warn, preference, commit, huvudgren, varning
-- Calls: MainViewModel.Configure (src/JustAnotherGitGui/ViewModels/MainViewModel.cs:448)
+- Calls: MainViewModel.Configure (src/JustAnotherGitGui/ViewModels/MainViewModel.cs:554)
 - Called-by: WorkspaceLayout (src/JustAnotherGitGui/Views/MainWindow.axaml:1), WindowTests.WelcomeOffersLocalCloneAndGitHubActionsOnlyBeforeOpening (tests/JustAnotherGitGui.Tests/WelcomeTests.cs:19)
 
 #### method MainWindow.Activity
-- Location: src/JustAnotherGitGui/Views/MainWindow.axaml.cs:333
+- Location: src/JustAnotherGitGui/Views/MainWindow.axaml.cs:345
 - Namespace: JustAnotherGitGui.Views
-- Anchor: private async void Activity(object? sender, RoutedEventArgs e) =>
+- Anchor: private async void Activity(object? sender, RoutedEventArgs e)
+- Summary: Shows session activity, opens the current repository's saved failures and confirms clearing them.
+- Tags: activity log, historik, fellogg
+- Calls: FailureLog.Read (src/JustAnotherGitGui/Services/FailureLog.cs:28), FailureLog.Clear (src/JustAnotherGitGui/Services/FailureLog.cs:54), Storage.Failures (src/JustAnotherGitGui/Services/Storage.cs:16)
 
 #### method MainWindow.Label
-- Location: src/JustAnotherGitGui/Views/MainWindow.axaml.cs:336
+- Location: src/JustAnotherGitGui/Views/MainWindow.axaml.cs:370
 - Namespace: JustAnotherGitGui.Views
 - Anchor: private static TextBlock Label(string text) => new() { Text = text, TextWrapping = Avalonia.Media.TextWrapping.Wrap };
 
 #### method MainWindow.Input
-- Location: src/JustAnotherGitGui/Views/MainWindow.axaml.cs:337
+- Location: src/JustAnotherGitGui/Views/MainWindow.axaml.cs:371
 - Namespace: JustAnotherGitGui.Views
 - Anchor: private static TextBox Input(string hint, string text = "") => new() { PlaceholderText = hint, Text = text };
 
 #### method MainWindow.Confirm
-- Location: src/JustAnotherGitGui/Views/MainWindow.axaml.cs:338
+- Location: src/JustAnotherGitGui/Views/MainWindow.axaml.cs:372
 - Namespace: JustAnotherGitGui.Views
 - Anchor: private Task<bool> Confirm(string action, string message, DialogAction kind = DialogAction.Normal) =>
 
 #### method MainWindow.Ask
-- Location: src/JustAnotherGitGui/Views/MainWindow.axaml.cs:341
+- Location: src/JustAnotherGitGui/Views/MainWindow.axaml.cs:375
 - Namespace: JustAnotherGitGui.Views
 - Anchor: private async Task<string?> Ask(string title, string hint, string initial = "")
 - Summary: Focuses a single text prompt after activation so keyboard input can replace the proposed clone directory.
@@ -863,69 +1018,64 @@
 - Called-by: MainWindow.Clone (src/JustAnotherGitGui/Views/RepositoryActions.cs:9), WindowTests.WelcomeClonesALocalRepositoryUsingTheKeyboard (tests/JustAnotherGitGui.Tests/WelcomeTests.cs:95)
 
 #### method MainWindow.Choose
-- Location: src/JustAnotherGitGui/Views/MainWindow.axaml.cs:354
+- Location: src/JustAnotherGitGui/Views/MainWindow.axaml.cs:388
 - Namespace: JustAnotherGitGui.Views
 - Anchor: private async Task<string?> Choose(string title, string[] items)
 - Summary: Selects a repository or file in a wide scrollable list.
 - Tags: dialog, lista, bredd
-- Called-by: MainWindow.GitHubMenu (src/JustAnotherGitGui/Views/GitHubActions.cs:55)
-
-#### method MainWindow.Display
-- Location: src/JustAnotherGitGui/Views/MainWindow.axaml.cs:362
-- Namespace: JustAnotherGitGui.Views
-- Anchor: private Task<bool> Display(string title, string text) => Dialog(title, "Done", DialogSize.Large,
+- Called-by: MainWindow.GitHubMenu (src/JustAnotherGitGui/Views/GitHubActions.cs:58)
 
 #### method MainWindow.Dialog
-- Location: src/JustAnotherGitGui/Views/MainWindow.axaml.cs:372
+- Location: src/JustAnotherGitGui/Views/MainWindow.axaml.cs:408
 - Namespace: JustAnotherGitGui.Views
 - Anchor: private async Task<bool> Dialog(string title, string action, DialogSize size, DialogAction kind, params Control[] children)
 
 #### method MainWindow.PickFolder
-- Location: src/JustAnotherGitGui/Views/MainWindow.axaml.cs:196
+- Location: src/JustAnotherGitGui/Views/MainWindow.axaml.cs:197
 - Namespace: JustAnotherGitGui.Views
 - Anchor: private async Task<string?> PickFolder(string title) =>
 
 #### method MainWindow.ActionDialog
-- Location: src/JustAnotherGitGui/Views/MainWindow.axaml.cs:379
+- Location: src/JustAnotherGitGui/Views/MainWindow.axaml.cs:415
 - Namespace: JustAnotherGitGui.Views
 - Anchor: private async Task<Button?> ActionDialog(string title, DialogSize size, Control[] children,
 - Summary: Renders sized modal windows with scrollable content, Octicons for actions and a fixed footer with text-only Cancel.
 - Tags: dialog, choice, confirm, cancel, alternativ, bredd, storlek, modal, ikon, knappar, Octicons
-- Called-by: MainWindow.BranchDialog (src/JustAnotherGitGui/Views/CommitActions.cs:81), MainWindow.GitHubChoices (src/JustAnotherGitGui/Views/GitHubActions.cs:36)
+- Called-by: MainWindow.BranchDialog (src/JustAnotherGitGui/Views/CommitActions.cs:81), MainWindow.GitHubChoices (src/JustAnotherGitGui/Views/GitHubActions.cs:39)
 
 #### method MainWindow.WelcomeDragOver
-- Location: src/JustAnotherGitGui/Views/MainWindow.axaml.cs:215
+- Location: src/JustAnotherGitGui/Views/MainWindow.axaml.cs:216
 - Namespace: JustAnotherGitGui.Views
 - Anchor: private void WelcomeDragOver(object? sender, DragEventArgs e)
 - Summary: Highlights supported file drags and never asks the drag source to move the folder.
 - Tags: drag, copy, folder, welcome, dra, startsida
-- Called-by: MainWindow.WelcomeDrop (src/JustAnotherGitGui/Views/MainWindow.axaml.cs:224), WindowTests.WelcomeAcceptsOneLocalFolderWithoutMovingOrImportingFiles (tests/JustAnotherGitGui.Tests/WelcomeTests.cs:138)
+- Called-by: MainWindow.WelcomeDrop (src/JustAnotherGitGui/Views/MainWindow.axaml.cs:225), WindowTests.WelcomeAcceptsOneLocalFolderWithoutMovingOrImportingFiles (tests/JustAnotherGitGui.Tests/WelcomeTests.cs:138)
 
 #### method MainWindow.WelcomeDrop
-- Location: src/JustAnotherGitGui/Views/MainWindow.axaml.cs:224
+- Location: src/JustAnotherGitGui/Views/MainWindow.axaml.cs:225
 - Namespace: JustAnotherGitGui.Views
 - Anchor: private async void WelcomeDrop(object? sender, DragEventArgs e)
 - Summary: Accepts one local storage folder on the welcome page and opens its repository.
 - Tags: drop, drag and drop, open, repository, folder, släpp, startsida
-- Calls: MainViewModel.Run (src/JustAnotherGitGui/ViewModels/MainViewModel.cs:238), MainWindow.OpenLocalFolder (src/JustAnotherGitGui/Views/MainWindow.axaml.cs:205), MainWindow.WelcomeDragOver (src/JustAnotherGitGui/Views/MainWindow.axaml.cs:215)
+- Calls: MainViewModel.Run (src/JustAnotherGitGui/ViewModels/MainViewModel.cs:286), MainWindow.OpenLocalFolder (src/JustAnotherGitGui/Views/MainWindow.axaml.cs:206), MainWindow.WelcomeDragOver (src/JustAnotherGitGui/Views/MainWindow.axaml.cs:216)
 - Called-by: WindowTests.WelcomeAcceptsOneLocalFolderWithoutMovingOrImportingFiles (tests/JustAnotherGitGui.Tests/WelcomeTests.cs:138)
 
 #### method MainWindow.OpenLocalFolder
-- Location: src/JustAnotherGitGui/Views/MainWindow.axaml.cs:205
+- Location: src/JustAnotherGitGui/Views/MainWindow.axaml.cs:206
 - Namespace: JustAnotherGitGui.Views
 - Anchor: private async Task OpenLocalFolder(string path, CancellationToken token)
 - Summary: Resolves a selected or dropped folder through Git and keeps the folder name and diagnostic on failure.
 - Tags: local, repository, Git, error, mapp, öppna
-- Calls: MainViewModel.Open (src/JustAnotherGitGui/ViewModels/MainViewModel.cs:347)
-- Called-by: MainWindow.OpenFolder (src/JustAnotherGitGui/Views/MainWindow.axaml.cs:199), MainWindow.WelcomeDrop (src/JustAnotherGitGui/Views/MainWindow.axaml.cs:224)
+- Calls: MainViewModel.Open (src/JustAnotherGitGui/ViewModels/MainViewModel.cs:424)
+- Called-by: MainWindow.OpenFolder (src/JustAnotherGitGui/Views/MainWindow.axaml.cs:200), MainWindow.WelcomeDrop (src/JustAnotherGitGui/Views/MainWindow.axaml.cs:225)
 
 ### enum DialogSize
-- Location: src/JustAnotherGitGui/Views/MainWindow.axaml.cs:366
+- Location: src/JustAnotherGitGui/Views/MainWindow.axaml.cs:402
 - Namespace: JustAnotherGitGui.Views
 - Anchor: private enum DialogSize { Small = 400, Medium = 520, Large = 800 }
 
 ### enum DialogAction
-- Location: src/JustAnotherGitGui/Views/MainWindow.axaml.cs:367
+- Location: src/JustAnotherGitGui/Views/MainWindow.axaml.cs:403
 - Namespace: JustAnotherGitGui.Views
 - Anchor: private enum DialogAction { Normal, Explicit, Destructive }
 
@@ -949,77 +1099,90 @@
 - Namespace: JustAnotherGitGui.Views
 - Anchor: private void CollapseFiles(object? sender, RoutedEventArgs e) => ExpandFiles(false);
 
+#### method MainWindow.LogText
+- Location: src/JustAnotherGitGui/Views/MainWindow.axaml.cs:396
+- Namespace: JustAnotherGitGui.Views
+- Anchor: private static TextBox LogText(string text) => new()
+
 ## src/JustAnotherGitGui/Models/Changes.cs
 
 ### class Change
-- Location: src/JustAnotherGitGui/Models/Changes.cs:3
+- Location: src/JustAnotherGitGui/Models/Changes.cs:5
 - Namespace: JustAnotherGitGui.Models
 - Anchor: public sealed record Change(string Path, char Code, bool Staged) : IFileRow
-- Summary: Represents one staged or unstaged file and doubles as its list or root row.
-- Tags: file tree, trädvy, ändrade filer
+- Summary: Represents a staged or working file and exposes whether its Git status supports a split comparison.
+- Tags: file tree, trädvy, ändrade filer, cansplit, status, added, deleted, helbredd
 
 ### class Snapshot
-- Location: src/JustAnotherGitGui/Models/Changes.cs:22
+- Location: src/JustAnotherGitGui/Models/Changes.cs:25
 - Namespace: JustAnotherGitGui.Models
 - Anchor: public sealed record Snapshot(string Branch, string Head, string Tracking, List<Change> Changes)
-- Summary: Parses Git status records and carries the pending merge state separately from staged changes.
-- Tags: status, staging, merge, conflict, olöst, index
+- Summary: Retains branch, commit and merge parent identity alongside visible changes and the exact staged modes, object IDs and paths.
+- Tags: status, staging, merge, conflict, olöst, index, commit, stage, förhandsgranskning
 
 #### method Snapshot.Parse
-- Location: src/JustAnotherGitGui/Models/Changes.cs:28
+- Location: src/JustAnotherGitGui/Models/Changes.cs:34
 - Namespace: JustAnotherGitGui.Models
 - Anchor: public static Snapshot Parse(string raw)
 - Summary: Splits NUL-delimited status records into field ranges and preserves literal path whitespace.
 - Tags: performance, prestanda, workspace
-- Called-by: Repository.Status (src/JustAnotherGitGui/Services/Repository.cs:16)
+- Called-by: Repository.Status (src/JustAnotherGitGui/Services/Repository.cs:34)
 
 ### class CommitInfo
-- Location: src/JustAnotherGitGui/Models/Changes.cs:135
+- Location: src/JustAnotherGitGui/Models/Changes.cs:166
 - Namespace: JustAnotherGitGui.Models
 - Anchor: public sealed record CommitInfo(string Hash, string Summary, string Author, string Time, string Body)
 
 #### method Snapshot.Read
-- Location: src/JustAnotherGitGui/Models/Changes.cs:35
+- Location: src/JustAnotherGitGui/Models/Changes.cs:41
 - Namespace: JustAnotherGitGui.Models
 - Anchor: internal static async Task<Snapshot> Read(StreamReader output, Snapshot? previous)
 - Summary: Reads complete status records in chunks and rejects an unfinished record.
 - Tags: status, porcelain, minne, uppdatering
-- Calls: StatusReader.Parse (src/JustAnotherGitGui/Models/Changes.cs:96)
-- Called-by: Repository.Status (src/JustAnotherGitGui/Services/Repository.cs:16)
+- Calls: StatusReader.Parse (src/JustAnotherGitGui/Models/Changes.cs:120)
+- Called-by: Repository.Status (src/JustAnotherGitGui/Services/Repository.cs:34), Repository.ReadState (src/JustAnotherGitGui/Services/Repository.cs:40)
 
 ### class StatusReader
-- Location: src/JustAnotherGitGui/Models/Changes.cs:60
+- Location: src/JustAnotherGitGui/Models/Changes.cs:66
 - Namespace: JustAnotherGitGui.Models
-- Anchor: private sealed class StatusReader(List<Change> previous, List<Change>? files = null)
+- Anchor: private sealed class StatusReader(List<Change> previous, List<Change>? files = null, string previousIndex = "")
 - Summary: Accumulates branch information and reuses matching file entries during status refresh.
 - Tags: git, status, filstatus, minne, parser
 
 #### method StatusReader.Finish
-- Location: src/JustAnotherGitGui/Models/Changes.cs:65
+- Location: src/JustAnotherGitGui/Models/Changes.cs:73
 - Namespace: JustAnotherGitGui.Models
 - Anchor: public Snapshot Finish() => new(branch, head, tracking, files ??
 
 #### method StatusReader.Matches
-- Location: src/JustAnotherGitGui/Models/Changes.cs:68
+- Location: src/JustAnotherGitGui/Models/Changes.cs:92
 - Namespace: JustAnotherGitGui.Models
 - Anchor: private bool Matches(int index, ReadOnlySpan<char> path, char code, bool staged) =>
 
 #### method StatusReader.Add
-- Location: src/JustAnotherGitGui/Models/Changes.cs:72
+- Location: src/JustAnotherGitGui/Models/Changes.cs:96
 - Namespace: JustAnotherGitGui.Models
 - Anchor: private void Add(ReadOnlySpan<char> path, char code, bool staged)
 - Summary: Checks the literal path, status and index side before reusing a change without mutating the old list.
 - Tags: refresh, återanvänd, status
-- Called-by: StatusReader.Parse (src/JustAnotherGitGui/Models/Changes.cs:96)
+- Called-by: StatusReader.Parse (src/JustAnotherGitGui/Models/Changes.cs:120)
 
 #### method StatusReader.Parse
-- Location: src/JustAnotherGitGui/Models/Changes.cs:96
+- Location: src/JustAnotherGitGui/Models/Changes.cs:120
 - Namespace: JustAnotherGitGui.Models
 - Anchor: public void Parse(ReadOnlySpan<char> records)
-- Summary: Parses complete NUL-separated branch, tracked, untracked and conflict status records.
-- Tags: git, porcelain, status, konflikt
-- Calls: StatusReader.Add (src/JustAnotherGitGui/Models/Changes.cs:72)
-- Called-by: Snapshot.Read (src/JustAnotherGitGui/Models/Changes.cs:35)
+- Summary: Preserves staged mode, object ID and literal path separately from the visible change list.
+- Tags: git, porcelain, status, konflikt, porcelain v2, staging
+- Calls: StatusReader.Add (src/JustAnotherGitGui/Models/Changes.cs:96), StatusReader.AppendIndex (src/JustAnotherGitGui/Models/Changes.cs:81)
+- Called-by: Snapshot.Read (src/JustAnotherGitGui/Models/Changes.cs:41)
+
+#### method StatusReader.AppendIndex
+- Location: src/JustAnotherGitGui/Models/Changes.cs:81
+- Namespace: JustAnotherGitGui.Models
+- Anchor: private void AppendIndex(ReadOnlySpan<char> value)
+- Summary: Reuses the matching prefix of the last staged index while parsing Git porcelain v2.
+- Tags: staged, index, mode, object id, refresh
+- Called-by: StatusReader.Parse (src/JustAnotherGitGui/Models/Changes.cs:120)
 
 ## src/JustAnotherGitGui/Views/PatchVisuals.cs
 
@@ -1038,20 +1201,64 @@
 #### method PatchVisuals.RenderRow
 - Location: src/JustAnotherGitGui/Views/PatchVisuals.cs:31
 - Namespace: JustAnotherGitGui.Views
-- Anchor: internal static Control RenderRow(PatchRow row, bool split, bool wrap)
+- Anchor: internal static Control RenderRow(PatchRow row, bool split, bool wrap, bool canSplit = true)
+- Summary: Renders new and deleted files at full width with one line number, or uses the chosen split or unified view for modifications.
+- Tags: git diff, working tree, history, added, deleted, helbredd
+- Calls: SplitRow.SplitRow (src/JustAnotherGitGui/Views/PatchVisuals.cs:59), PatchVisuals.Line (src/JustAnotherGitGui/Views/PatchVisuals.cs:105)
+- Called-by: MainWindow.UpdatePatchTemplate (src/JustAnotherGitGui/Views/MainWindow.axaml.cs:147), HistoryView.HistoryView (src/JustAnotherGitGui/Views/HistoryView.axaml.cs:12), DemoPatch.Render (src/JustAnotherGitGui/Views/DemoPatch.cs:14)
 
 #### method PatchVisuals.Line
-- Location: src/JustAnotherGitGui/Views/PatchVisuals.cs:50
+- Location: src/JustAnotherGitGui/Views/PatchVisuals.cs:105
 - Namespace: JustAnotherGitGui.Views
-- Anchor: internal static Control Line(PatchRow row, bool split, bool right, bool wrap = false)
-- Called-by: DemoPatch.Render (src/JustAnotherGitGui/Views/DemoPatch.cs:14)
+- Anchor: internal static Control Line(string text, string lineNumber, bool wrap = false, string? secondNumber = null)
+- Summary: Creates a line with an optional second number and keeps the gutter aligned with the first line of wrapped text.
+- Tags: radnummer, radbrytning
+- Calls: PatchVisuals.Highlight (src/JustAnotherGitGui/Views/PatchVisuals.cs:149)
+- Called-by: DemoPatch.Render (src/JustAnotherGitGui/Views/DemoPatch.cs:14), PatchVisuals.RenderRow (src/JustAnotherGitGui/Views/PatchVisuals.cs:31), SplitRow.SplitRow (src/JustAnotherGitGui/Views/PatchVisuals.cs:59)
 
 #### method PatchVisuals.Highlight
-- Location: src/JustAnotherGitGui/Views/PatchVisuals.cs:88
+- Location: src/JustAnotherGitGui/Views/PatchVisuals.cs:149
 - Namespace: JustAnotherGitGui.Views
 - Anchor: internal static void Highlight(TextBlock code, string text)
 - Summary: Uses plain text on lines without syntax tokens and styled runs for matched strings and keywords.
 - Tags: syntax, färger, diff, patch
+- Called-by: PatchVisuals.Line (src/JustAnotherGitGui/Views/PatchVisuals.cs:105)
+
+### class SplitRow
+- Location: src/JustAnotherGitGui/Views/PatchVisuals.cs:52
+- Namespace: JustAnotherGitGui.Views
+- Anchor: private sealed class SplitRow : Panel
+- Summary: Keeps both sides of a diff aligned with the visible center as long lines scroll.
+- Tags: diff, radnummer, mittlinje, sidrullning, långa rader
+- Extends: Panel (external)
+
+#### method SplitRow.SplitRow
+- Location: src/JustAnotherGitGui/Views/PatchVisuals.cs:59
+- Namespace: JustAnotherGitGui.Views
+- Anchor: public SplitRow(PatchRow row, bool wrap)
+- Calls: PatchVisuals.Line (src/JustAnotherGitGui/Views/PatchVisuals.cs:105)
+- Called-by: PatchVisuals.RenderRow (src/JustAnotherGitGui/Views/PatchVisuals.cs:31)
+
+#### method SplitRow.ViewportChanged
+- Location: src/JustAnotherGitGui/Views/PatchVisuals.cs:69
+- Namespace: JustAnotherGitGui.Views
+- Anchor: private void ViewportChanged(object? sender, EffectiveViewportChangedEventArgs e)
+- Summary: Remeasures on resize and only rearranges when the horizontal offset changes.
+- Tags: scrolling, resize
+
+#### method SplitRow.MeasureOverride
+- Location: src/JustAnotherGitGui/Views/PatchVisuals.cs:77
+- Namespace: JustAnotherGitGui.Views
+- Anchor: protected override Size MeasureOverride(Size availableSize)
+- Summary: Measures wrapped text at half width and sizes the horizontal scroll range to the longer side.
+- Tags: diff, radbrytning
+
+#### method SplitRow.ArrangeOverride
+- Location: src/JustAnotherGitGui/Views/PatchVisuals.cs:90
+- Namespace: JustAnotherGitGui.Views
+- Anchor: protected override Size ArrangeOverride(Size finalSize)
+- Summary: Clips both sides to their visible halves and keeps the divider centered during scrolling.
+- Tags: gutter, clipping, kolumner
 
 ## src/JustAnotherGitGui/Services/Branches.cs
 
@@ -1070,154 +1277,197 @@
 #### method Repository.Branches
 - Location: src/JustAnotherGitGui/Services/Branches.cs:9
 - Namespace: JustAnotherGitGui.Services
-- Anchor: public async Task<string[]> Branches() => Lines(await git.Run("branch", "--format=%(refname:lstrip=2)"));
+- Anchor: public async Task<string[]> Branches() =>
 - Called-by: MainWindow.ShowBranches (src/JustAnotherGitGui/Views/BranchPicker.cs:31)
 
 #### method Repository.Switch
-- Location: src/JustAnotherGitGui/Services/Branches.cs:13
+- Location: src/JustAnotherGitGui/Services/Branches.cs:22
 - Namespace: JustAnotherGitGui.Services
 - Anchor: public async Task Switch(string branch, bool create, Snapshot? expected = null)
 - Summary: Checks the branch creation preview and protects ignored files during checkout.
 - Tags: switch, create, branch, checkout, skapa gren
-- Calls: Repository.CheckWorkspace (src/JustAnotherGitGui/Services/Branches.cs:25), Repository.CreateBranch (src/JustAnotherGitGui/Services/Branches.cs:34), GitCli.Run (src/JustAnotherGitGui/Services/GitCli.cs:12)
+- Calls: Repository.CheckWorkspace (src/JustAnotherGitGui/Services/Branches.cs:34), Repository.CreateBranch (src/JustAnotherGitGui/Services/Branches.cs:45), GitCli.Run (src/JustAnotherGitGui/Services/GitCli.cs:25)
 - Called-by: MainWindow.RunBranchAction (src/JustAnotherGitGui/Views/BranchPicker.cs:160)
 
 #### method Repository.StaleBranches
-- Location: src/JustAnotherGitGui/Services/Branches.cs:93
+- Location: src/JustAnotherGitGui/Services/Branches.cs:104
 - Namespace: JustAnotherGitGui.Services
 - Anchor: public async Task<string[]> StaleBranches()
 - Summary: Finds merged branches with missing remote upstreams and excludes protected and checked-out branches.
 - Tags: cleanup, upstream, worktree
-- Called-by: MainWindow.ShowBranches (src/JustAnotherGitGui/Views/BranchPicker.cs:31), Repository.DeleteStaleBranch (src/JustAnotherGitGui/Services/Branches.cs:110)
+- Called-by: MainWindow.ShowBranches (src/JustAnotherGitGui/Views/BranchPicker.cs:31), Repository.DeleteStaleBranch (src/JustAnotherGitGui/Services/Branches.cs:121)
 
 #### method Repository.DeleteMerged
-- Location: src/JustAnotherGitGui/Services/Branches.cs:117
+- Location: src/JustAnotherGitGui/Services/Branches.cs:128
 - Namespace: JustAnotherGitGui.Services
 - Anchor: public Task DeleteMerged(string branch) => git.Run("branch", "-d", "--", branch);
-- Called-by: MainWindow.RunBranchAction (src/JustAnotherGitGui/Views/BranchPicker.cs:160), Repository.DeleteStaleBranch (src/JustAnotherGitGui/Services/Branches.cs:110)
+- Called-by: MainWindow.RunBranchAction (src/JustAnotherGitGui/Views/BranchPicker.cs:160), Repository.DeleteStaleBranch (src/JustAnotherGitGui/Services/Branches.cs:121)
 
 #### method Repository.ReadHistory
-- Location: src/JustAnotherGitGui/Services/Branches.cs:120
+- Location: src/JustAnotherGitGui/Services/Branches.cs:131
 - Namespace: JustAnotherGitGui.Services
 - Anchor: public async Task<CommitInfo[]> ReadHistory(string head, int skip, int count)
 
 #### method Repository.AddOrigin
-- Location: src/JustAnotherGitGui/Services/Branches.cs:134
+- Location: src/JustAnotherGitGui/Services/Branches.cs:145
 - Namespace: JustAnotherGitGui.Services
 - Anchor: public Task AddOrigin(string url) => git.Run("remote", "add", "--", "origin", url);
+- Called-by: Repository.PublishBranch (src/JustAnotherGitGui/Services/Publication.cs:56), MainWindow.RunAction (src/JustAnotherGitGui/Views/ToolbarMenus.cs:152)
 
 #### method Repository.Origin
-- Location: src/JustAnotherGitGui/Services/Branches.cs:135
+- Location: src/JustAnotherGitGui/Services/Branches.cs:146
 - Namespace: JustAnotherGitGui.Services
 - Anchor: public async Task<string> Origin() => (await git.Run("remote", "get-url", "origin")).Trim();
+- Called-by: GitHub.GitToken (src/JustAnotherGitGui/Services/GitHub.cs:38), Repository.CanRollBackTag (src/JustAnotherGitGui/Services/Branches.cs:280)
 
 #### method Repository.HasOrigin
-- Location: src/JustAnotherGitGui/Services/Branches.cs:136
+- Location: src/JustAnotherGitGui/Services/Branches.cs:148
 - Namespace: JustAnotherGitGui.Services
 - Anchor: public async Task<bool> HasOrigin() => Lines(await git.Run("remote")).Contains("origin");
-- Called-by: Repository.Push (src/JustAnotherGitGui/Services/Branches.cs:145)
+- Called-by: Repository.Push (src/JustAnotherGitGui/Services/Branches.cs:166), Repository.ReviewPublication (src/JustAnotherGitGui/Services/Publication.cs:10), GitHub.GitToken (src/JustAnotherGitGui/Services/GitHub.cs:38)
 
 #### method Repository.Clone
-- Location: src/JustAnotherGitGui/Services/Branches.cs:138
+- Location: src/JustAnotherGitGui/Services/Branches.cs:150
 - Namespace: JustAnotherGitGui.Services
-- Anchor: public static Task Clone(string url, string destination, CancellationToken token, string? auth = null) =>
+- Anchor: public static Task Clone(string url, string destination, CancellationToken token, string? auth = null)
+- Summary: Requires an unused destination name and rejects existing or dangling directory links.
+- Tags: klona, symlänk, katalog
 
 #### method Repository.Fetch
-- Location: src/JustAnotherGitGui/Services/Branches.cs:142
+- Location: src/JustAnotherGitGui/Services/Branches.cs:159
 - Namespace: JustAnotherGitGui.Services
 - Anchor: public Task Fetch(string? auth = null) => git.Execute(["fetch", "--prune", "origin"], githubToken: auth);
 
 #### method Repository.Pull
-- Location: src/JustAnotherGitGui/Services/Branches.cs:143
+- Location: src/JustAnotherGitGui/Services/Branches.cs:160
 - Namespace: JustAnotherGitGui.Services
-- Anchor: public Task Pull(string? auth = null) => git.Execute(["pull", "--no-rebase", "--no-edit"], githubToken: auth);
+- Anchor: public async Task Pull(string? auth = null, Snapshot? expected = null)
+- Summary: Rechecks the displayed branch and commit before pulling updates.
+- Tags: hämta, inaktuell gren, head
+- Calls: Repository.CheckHead (src/JustAnotherGitGui/Services/Branches.cs:14)
+- Called-by: MainWindow.Pull (src/JustAnotherGitGui/Views/RepositoryActions.cs:33)
 
 #### method Repository.Push
-- Location: src/JustAnotherGitGui/Services/Branches.cs:145
+- Location: src/JustAnotherGitGui/Services/Branches.cs:166
 - Namespace: JustAnotherGitGui.Services
 - Anchor: public async Task Push(string? auth = null, string? expectedBranch = null)
 - Summary: Publishes the current local branch under the same name on origin and configures upstream tracking, including single-branch clones.
 - Tags: push, origin, upstream
-- Calls: Repository.HasOrigin (src/JustAnotherGitGui/Services/Branches.cs:136)
-- Called-by: MainWindow.Push (src/JustAnotherGitGui/Views/RepositoryActions.cs:31), MainWindow.Publish (src/JustAnotherGitGui/Views/GitHubActions.cs:93)
+- Calls: Repository.HasOrigin (src/JustAnotherGitGui/Services/Branches.cs:148)
+- Called-by: MainWindow.Push (src/JustAnotherGitGui/Views/RepositoryActions.cs:32)
 
 #### method Repository.Tag
-- Location: src/JustAnotherGitGui/Services/Branches.cs:185
+- Location: src/JustAnotherGitGui/Services/Branches.cs:237
 - Namespace: JustAnotherGitGui.Services
-- Anchor: public async Task Tag(string name, string? auth = null)
-- Summary: Tags the checked main or master commit and rolls back after a rejected publication.
-- Tags: release, tagg, semver, rollback
-- Calls: Repository.IsVersion, Repository.HasOrigin, Repository.IsVersion (src/JustAnotherGitGui/Services/Branches.cs:173)
+- Anchor: public async Task Tag(string name, string? auth = null, Snapshot? expected = null,
+- Summary: Tags only the reviewed commit and allows explicit retries of the same local version after interrupted publication.
+- Tags: release, tagg, semver, rollback, återförsök
+- Calls: Repository.IsVersion, Repository.HasOrigin, Repository.IsVersion (src/JustAnotherGitGui/Services/Branches.cs:225), Repository.CheckHead (src/JustAnotherGitGui/Services/Branches.cs:14), Repository.PushUrls (src/JustAnotherGitGui/Services/Branches.cs:147), Repository.CanRollBackTag (src/JustAnotherGitGui/Services/Branches.cs:280)
+- Called-by: MainWindow.RunAction (src/JustAnotherGitGui/Views/ToolbarMenus.cs:152)
 
 #### method Repository.IsVersion
-- Location: src/JustAnotherGitGui/Services/Branches.cs:173
+- Location: src/JustAnotherGitGui/Services/Branches.cs:225
 - Namespace: JustAnotherGitGui.Services
 - Anchor: public static bool IsVersion(string name)
 - Summary: Checks the release tag format shared by the toolbar and Git service.
 - Tags: tag, version, tagg
-- Called-by: Repository.Tag (src/JustAnotherGitGui/Services/Branches.cs:185)
+- Called-by: Repository.Tag (src/JustAnotherGitGui/Services/Branches.cs:237)
 
 #### method Repository.DeleteStaleBranch
-- Location: src/JustAnotherGitGui/Services/Branches.cs:110
+- Location: src/JustAnotherGitGui/Services/Branches.cs:121
 - Namespace: JustAnotherGitGui.Services
 - Anchor: public async Task DeleteStaleBranch(string branch)
 - Summary: Rechecks cleanup eligibility and requests a merged-only Git deletion.
 - Tags: cleanup, delete
-- Calls: Repository.StaleBranches (src/JustAnotherGitGui/Services/Branches.cs:93), Repository.DeleteMerged (src/JustAnotherGitGui/Services/Branches.cs:117)
+- Calls: Repository.StaleBranches (src/JustAnotherGitGui/Services/Branches.cs:104), Repository.DeleteMerged (src/JustAnotherGitGui/Services/Branches.cs:128)
 
 #### method Repository.CheckWorkspace
-- Location: src/JustAnotherGitGui/Services/Branches.cs:25
+- Location: src/JustAnotherGitGui/Services/Branches.cs:34
 - Namespace: JustAnotherGitGui.Services
 - Anchor: private async Task<Snapshot> CheckWorkspace(Snapshot? expected)
 - Summary: Rejects changes to the branch, tip, merge state or visible file list after a preview.
 - Tags: snapshot, stale, branch, merge, workspace, kontroll
-- Calls: Repository.Status (src/JustAnotherGitGui/Services/Repository.cs:16)
-- Called-by: Repository.Switch (src/JustAnotherGitGui/Services/Branches.cs:13), Repository.MoveParent (src/JustAnotherGitGui/Services/Branches.cs:50), Repository.CheckCommit (src/JustAnotherGitGui/Services/Repository.cs:98)
+- Calls: Repository.Status (src/JustAnotherGitGui/Services/Repository.cs:34)
+- Called-by: Repository.Switch (src/JustAnotherGitGui/Services/Branches.cs:22), Repository.MoveParent (src/JustAnotherGitGui/Services/Branches.cs:61), Repository.CheckCommit (src/JustAnotherGitGui/Services/Repository.cs:163), Repository.PublishBranch (src/JustAnotherGitGui/Services/Publication.cs:56)
 
 #### method Repository.CreateBranch
-- Location: src/JustAnotherGitGui/Services/Branches.cs:34
+- Location: src/JustAnotherGitGui/Services/Branches.cs:45
 - Namespace: JustAnotherGitGui.Services
 - Anchor: private async Task CreateBranch(string branch)
 - Summary: Creates and checks out a literal local branch without inheriting an upstream.
 - Tags: branch, create, no-track, switch, ny gren
-- Calls: GitCli.Run (src/JustAnotherGitGui/Services/GitCli.cs:12)
-- Called-by: Repository.Switch (src/JustAnotherGitGui/Services/Branches.cs:13), Repository.MoveCommitToNewBranch (src/JustAnotherGitGui/Services/Branches.cs:67), Repository.Commit (src/JustAnotherGitGui/Services/Repository.cs:105)
+- Calls: GitCli.Run (src/JustAnotherGitGui/Services/GitCli.cs:25)
+- Called-by: Repository.Switch (src/JustAnotherGitGui/Services/Branches.cs:22), Repository.MoveCommitToNewBranch (src/JustAnotherGitGui/Services/Branches.cs:78), Repository.Commit (src/JustAnotherGitGui/Services/Repository.cs:175)
 
 #### method Repository.RequireUnpublished
-- Location: src/JustAnotherGitGui/Services/Branches.cs:42
+- Location: src/JustAnotherGitGui/Services/Branches.cs:53
 - Namespace: JustAnotherGitGui.Services
 - Anchor: private async Task RequireUnpublished(string head)
 - Summary: Refuses a commit reachable from a known remote-tracking branch.
 - Tags: remote, contains, published, opushad
-- Calls: GitCli.Run (src/JustAnotherGitGui/Services/GitCli.cs:12)
-- Called-by: Repository.MoveParent (src/JustAnotherGitGui/Services/Branches.cs:50), Repository.MoveCommitToNewBranch (src/JustAnotherGitGui/Services/Branches.cs:67), Repository.Undo (src/JustAnotherGitGui/Services/Repository.cs:119)
+- Calls: GitCli.Run (src/JustAnotherGitGui/Services/GitCli.cs:25)
+- Called-by: Repository.MoveParent (src/JustAnotherGitGui/Services/Branches.cs:61), Repository.MoveCommitToNewBranch (src/JustAnotherGitGui/Services/Branches.cs:78), Repository.Undo (src/JustAnotherGitGui/Services/Repository.cs:189)
 
 #### method Repository.MoveParent
-- Location: src/JustAnotherGitGui/Services/Branches.cs:50
+- Location: src/JustAnotherGitGui/Services/Branches.cs:61
 - Namespace: JustAnotherGitGui.Services
 - Anchor: public async Task<string> MoveParent(Snapshot expected)
 - Summary: Checks eligibility for moving a single unpublished tip and returns its parent.
 - Tags: move, parent, merge, worktree, flytta commit
-- Calls: Repository.CheckWorkspace (src/JustAnotherGitGui/Services/Branches.cs:25), Repository.RequireUnpublished (src/JustAnotherGitGui/Services/Branches.cs:42), GitCli.Run (src/JustAnotherGitGui/Services/GitCli.cs:12)
-- Called-by: Repository.MoveCommitToNewBranch (src/JustAnotherGitGui/Services/Branches.cs:67), MainWindow.MoveCommit (src/JustAnotherGitGui/Views/CommitActions.cs:50)
+- Calls: Repository.CheckWorkspace (src/JustAnotherGitGui/Services/Branches.cs:34), Repository.RequireUnpublished (src/JustAnotherGitGui/Services/Branches.cs:53), GitCli.Run (src/JustAnotherGitGui/Services/GitCli.cs:25)
+- Called-by: Repository.MoveCommitToNewBranch (src/JustAnotherGitGui/Services/Branches.cs:78), MainWindow.MoveCommit (src/JustAnotherGitGui/Views/CommitActions.cs:50)
 
 #### method Repository.MoveCommitToNewBranch
-- Location: src/JustAnotherGitGui/Services/Branches.cs:67
+- Location: src/JustAnotherGitGui/Services/Branches.cs:78
 - Namespace: JustAnotherGitGui.Services
 - Anchor: public async Task MoveCommitToNewBranch(Snapshot expected, string branch)
 - Summary: Keeps the commit checked out on a new branch and verifies both tips in one ref transaction before moving the original branch back.
 - Tags: move commit, update-ref, recover, wrong branch, flytta, fel branch, master
-- Calls: Repository.MoveParent (src/JustAnotherGitGui/Services/Branches.cs:50), Repository.CreateBranch (src/JustAnotherGitGui/Services/Branches.cs:34), Repository.RequireUnpublished (src/JustAnotherGitGui/Services/Branches.cs:42), GitCli.Run (src/JustAnotherGitGui/Services/GitCli.cs:12), GitCli.Execute (src/JustAnotherGitGui/Services/GitCli.cs:14)
+- Calls: Repository.MoveParent (src/JustAnotherGitGui/Services/Branches.cs:61), Repository.CreateBranch (src/JustAnotherGitGui/Services/Branches.cs:45), Repository.RequireUnpublished (src/JustAnotherGitGui/Services/Branches.cs:53), GitCli.Run (src/JustAnotherGitGui/Services/GitCli.cs:25), GitCli.Execute (src/JustAnotherGitGui/Services/GitCli.cs:25)
 - Called-by: MainWindow.MoveCommit (src/JustAnotherGitGui/Views/CommitActions.cs:50), RepositoryTests.MoveCommitPreservesIdentityIndexAndUncommittedWork (tests/JustAnotherGitGui.Tests/RepositoryTests.cs:254), RepositoryTests.MoveRejectsPublishedDetachedAndOutdatedCommits (tests/JustAnotherGitGui.Tests/RepositoryTests.cs:290), RepositoryTests.MoveRejectsInvalidOrOccupiedBranchesAndMerges (tests/JustAnotherGitGui.Tests/RepositoryTests.cs:315), RepositoryTests.MoveStopsIfCheckoutHookChangesEitherTipOrPublishesTheCommit (tests/JustAnotherGitGui.Tests/RepositoryTests.cs:347), RepositoryTests.MoveDoesNotRewindABranchCheckedOutInAnotherWorktree (tests/JustAnotherGitGui.Tests/RepositoryTests.cs:367)
 
 #### method Repository.HeadRef
-- Location: src/JustAnotherGitGui/Services/Branches.cs:10
+- Location: src/JustAnotherGitGui/Services/Branches.cs:11
 - Namespace: JustAnotherGitGui.Services
 - Anchor: private async Task<string> HeadRef() =>
 - Summary: Reads the full symbolic HEAD for push and pre-commit branch checks.
 - Tags: symbolic-ref, HEAD, branch, aktiv gren
-- Calls: GitCli.Execute (src/JustAnotherGitGui/Services/GitCli.cs:14)
-- Called-by: Repository.ReviewMainCommit (src/JustAnotherGitGui/Services/Repository.cs:89)
+- Calls: GitCli.Execute (src/JustAnotherGitGui/Services/GitCli.cs:25)
+- Called-by: Repository.WithRepositoryState (src/JustAnotherGitGui/Services/Repository.cs:46), Repository.CheckHead (src/JustAnotherGitGui/Services/Branches.cs:14)
+
+#### method Repository.SuggestVersion
+- Location: src/JustAnotherGitGui/Services/Branches.cs:194
+- Namespace: JustAnotherGitGui.Services
+- Anchor: public async Task<string> SuggestVersion()
+- Summary: Ranks numeric tags by commit date and version, reads legacy four-part releases and proposes an unused SemVer patch with the same v prefix.
+- Tags: release, git tags, taggförslag, versionering
+- Called-by: MainWindow.TagRelease (src/JustAnotherGitGui/Views/ToolbarMenus.cs:64)
+
+#### method Repository.PushUrls
+- Location: src/JustAnotherGitGui/Services/Branches.cs:147
+- Namespace: JustAnotherGitGui.Services
+- Anchor: internal async Task<string[]> PushUrls() => Lines(await git.Run("remote", "get-url", "--push", "--all", "origin"));
+- Summary: Reads every effective origin push URL after Git applies URL rewrites.
+- Tags: pushinsteadof, mottagare, omdirigering
+- Called-by: Repository.PublishBranch (src/JustAnotherGitGui/Services/Publication.cs:56), GitHub.GitToken (src/JustAnotherGitGui/Services/GitHub.cs:38), Repository.Tag (src/JustAnotherGitGui/Services/Branches.cs:237), Repository.CanRollBackTag (src/JustAnotherGitGui/Services/Branches.cs:280)
+
+#### method Repository.CheckHead
+- Location: src/JustAnotherGitGui/Services/Branches.cs:14
+- Namespace: JustAnotherGitGui.Services
+- Anchor: internal async Task CheckHead(Snapshot expected)
+- Summary: Checks the full symbolic branch and current object ID against the displayed selection before acting.
+- Tags: pull, tagg, inaktuell vy
+- Calls: Repository.HeadRef (src/JustAnotherGitGui/Services/Branches.cs:11)
+- Called-by: Repository.Pull (src/JustAnotherGitGui/Services/Branches.cs:160), MainWindow.PullRequest (src/JustAnotherGitGui/Views/GitHubActions.cs:15), Repository.Tag (src/JustAnotherGitGui/Services/Branches.cs:237)
+
+#### method Repository.CanRollBackTag
+- Location: src/JustAnotherGitGui/Services/Branches.cs:280
+- Namespace: JustAnotherGitGui.Services
+- Anchor: private async Task<bool> CanRollBackTag(string destination, string tag, string id, string? auth)
+- Summary: Checks the original push destination before removing a new local tag after a failure.
+- Tags: rollback, anslutningsfel, origin
+- Calls: Repository.Origin (src/JustAnotherGitGui/Services/Branches.cs:146), Repository.PushUrls (src/JustAnotherGitGui/Services/Branches.cs:147)
+- Called-by: Repository.Tag (src/JustAnotherGitGui/Services/Branches.cs:237)
 
 ## src/JustAnotherGitGui/Services/Repository.cs
 
@@ -1225,184 +1475,252 @@
 - Location: src/JustAnotherGitGui/Services/Repository.cs:6
 - Namespace: JustAnotherGitGui.Services
 - Anchor: public sealed partial class Repository(string path, CancellationToken token = default)
-- Summary: Exposes local Git status, diff, stage, commit, undo and discard operations.
-- Tags: staging, index
+- Summary: Binds commands to the checkout root and handles status, exact staging selections and reviewed workspace changes.
+- Tags: staging, index, arbetskopia, sökväg
 
 #### method Repository.FindRoot
 - Location: src/JustAnotherGitGui/Services/Repository.cs:10
 - Namespace: JustAnotherGitGui.Services
 - Anchor: public static async Task<string> FindRoot(string folder, CancellationToken token = default) =>
+- Called-by: MainViewModel.Open (src/JustAnotherGitGui/ViewModels/MainViewModel.cs:424)
 
 #### method Repository.Status
-- Location: src/JustAnotherGitGui/Services/Repository.cs:16
+- Location: src/JustAnotherGitGui/Services/Repository.cs:34
 - Namespace: JustAnotherGitGui.Services
 - Anchor: public async Task<Snapshot> Status(Snapshot? previous = null)
 - Summary: Reads status incrementally and checks the worktree merge marker on every call.
 - Tags: merge_head, clean index, sammanslagning, refresh, prestanda, merge, uppdatering, git
-- Calls: Repository.RawStatus (src/JustAnotherGitGui/Services/Repository.cs:14), Snapshot.Parse (src/JustAnotherGitGui/Models/Changes.cs:28), GitCli.Run (src/JustAnotherGitGui/Services/GitCli.cs:12), Snapshot.Read (src/JustAnotherGitGui/Models/Changes.cs:35), GitCli.Execute (src/JustAnotherGitGui/Services/GitCli.cs:14)
-- Called-by: MainViewModel.Refresh (src/JustAnotherGitGui/ViewModels/MainViewModel.cs:295), Repository.CheckWorkspace (src/JustAnotherGitGui/Services/Branches.cs:25), Repository.Undo (src/JustAnotherGitGui/Services/Repository.cs:119)
+- Calls: Repository.RawStatus (src/JustAnotherGitGui/Services/Repository.cs:32), Snapshot.Parse (src/JustAnotherGitGui/Models/Changes.cs:34), GitCli.Run (src/JustAnotherGitGui/Services/GitCli.cs:25), Snapshot.Read (src/JustAnotherGitGui/Models/Changes.cs:41), GitCli.Execute (src/JustAnotherGitGui/Services/GitCli.cs:25)
+- Called-by: MainViewModel.Refresh (src/JustAnotherGitGui/ViewModels/MainViewModel.cs:362), Repository.CheckWorkspace (src/JustAnotherGitGui/Services/Branches.cs:34), Repository.Undo (src/JustAnotherGitGui/Services/Repository.cs:189)
 
 #### method Repository.Diff
-- Location: src/JustAnotherGitGui/Services/Repository.cs:50
+- Location: src/JustAnotherGitGui/Services/Repository.cs:82
 - Namespace: JustAnotherGitGui.Services
 - Anchor: public Task<string> Diff(Change change, bool preview = false)
 - Summary: Requests a full or preview diff for a tracked, untracked, staged or conflicted path.
 - Tags: workspace, ändringar, förhandsvisning, diff, git, patch
-- Calls: GitCli.Execute (src/JustAnotherGitGui/Services/GitCli.cs:14), PatchRow.ReadPreview (src/JustAnotherGitGui/Models/Patch.cs:10), Repository.ReadPatch (src/JustAnotherGitGui/Services/Repository.cs:69)
-- Called-by: MainViewModel.Preview (src/JustAnotherGitGui/ViewModels/MainViewModel.cs:200)
+- Calls: GitCli.Execute (src/JustAnotherGitGui/Services/GitCli.cs:25), PatchRow.ReadPreview (src/JustAnotherGitGui/Models/Patch.cs:10), Repository.ReadPatch (src/JustAnotherGitGui/Services/Repository.cs:106)
+- Called-by: MainViewModel.Preview (src/JustAnotherGitGui/ViewModels/MainViewModel.cs:238)
 
 #### method Repository.Stage
-- Location: src/JustAnotherGitGui/Services/Repository.cs:72
+- Location: src/JustAnotherGitGui/Services/Repository.cs:110
 - Namespace: JustAnotherGitGui.Services
-- Anchor: public Task Stage(params string[] files) => git.Run(["add", "-A", "--", .. files]);
-- Called-by: Conflict.SaveAndStage (src/JustAnotherGitGui/Services/Conflict.cs:210)
+- Anchor: public Task Stage(params string[] files) => UpdateIndex(true, files);
+- Summary: Stages literal paths after checking for unresolved conflicts.
+- Tags: stage, lägg till
+- Calls: Repository.UpdateIndex (src/JustAnotherGitGui/Services/Repository.cs:113)
+- Called-by: Conflict.SaveAndStage (src/JustAnotherGitGui/Services/Conflict.cs:215), Repository.CommitForPublication (src/JustAnotherGitGui/Services/Publication.cs:25)
 
 #### method Repository.Unstage
-- Location: src/JustAnotherGitGui/Services/Repository.cs:73
+- Location: src/JustAnotherGitGui/Services/Repository.cs:111
 - Namespace: JustAnotherGitGui.Services
-- Anchor: public Task Unstage(params string[] files) => git.Run(["reset", "-q", "--", .. files]);
+- Anchor: public Task Unstage(params string[] files) => UpdateIndex(false, files);
+- Summary: Resets index paths only after checking for unresolved conflicts.
+- Tags: unstage, ta bort
+- Calls: Repository.UpdateIndex (src/JustAnotherGitGui/Services/Repository.cs:113)
 
 #### method Repository.ValidateMessage
-- Location: src/JustAnotherGitGui/Services/Repository.cs:75
+- Location: src/JustAnotherGitGui/Services/Repository.cs:155
 - Namespace: JustAnotherGitGui.Services
 - Anchor: public static void ValidateMessage(string summary, bool conventional)
-- Called-by: Repository.Commit (src/JustAnotherGitGui/Services/Repository.cs:105)
+- Called-by: Repository.Commit (src/JustAnotherGitGui/Services/Repository.cs:175)
 
 #### method Repository.Commit
-- Location: src/JustAnotherGitGui/Services/Repository.cs:105
+- Location: src/JustAnotherGitGui/Services/Repository.cs:175
 - Namespace: JustAnotherGitGui.Services
-- Anchor: public async Task Commit(string summary, string body, bool conventional, CommitReview? review = null, string? newBranch = null)
-- Summary: Validates the commit message, optionally creates a branch after confirmation and commits the index.
-- Tags: commit, branch, staged, message, conventional commits, ny gren
-- Calls: Repository.ValidateMessage (src/JustAnotherGitGui/Services/Repository.cs:75), Repository.CheckCommit (src/JustAnotherGitGui/Services/Repository.cs:98), Repository.CreateBranch (src/JustAnotherGitGui/Services/Branches.cs:34), GitCli.Run (src/JustAnotherGitGui/Services/GitCli.cs:12)
-- Called-by: MainViewModel.Commit (src/JustAnotherGitGui/ViewModels/MainViewModel.cs:271)
+- Anchor: public async Task Commit(string summary, string body, bool conventional, Snapshot? expected = null, string? newBranch = null)
+- Summary: Validates the message, rechecks the reviewed snapshot before commit and checks it again after creating a branch.
+- Tags: commit, branch, staged, message, conventional commits, ny gren, validation, index
+- Calls: Repository.ValidateMessage (src/JustAnotherGitGui/Services/Repository.cs:155), Repository.CheckCommit (src/JustAnotherGitGui/Services/Repository.cs:163), Repository.CreateBranch (src/JustAnotherGitGui/Services/Branches.cs:45), GitCli.Run (src/JustAnotherGitGui/Services/GitCli.cs:25)
+- Called-by: MainViewModel.Commit (src/JustAnotherGitGui/ViewModels/MainViewModel.cs:335), Repository.CommitForPublication (src/JustAnotherGitGui/Services/Publication.cs:25)
 
 #### method Repository.Undo
-- Location: src/JustAnotherGitGui/Services/Repository.cs:119
+- Location: src/JustAnotherGitGui/Services/Repository.cs:189
 - Namespace: JustAnotherGitGui.Services
-- Anchor: public async Task Undo(string expectedHead)
-- Summary: Moves back one unpublished commit while keeping its contents staged.
-- Tags: undo, soft, reset, initial commit, ångra
-- Calls: Repository.Status (src/JustAnotherGitGui/Services/Repository.cs:16), Repository.RequireUnpublished (src/JustAnotherGitGui/Services/Branches.cs:42), GitCli.Run (src/JustAnotherGitGui/Services/GitCli.cs:12)
+- Anchor: public async Task Undo(string expectedHead, string? expectedBranch = null)
+- Summary: Moves only the confirmed unpublished tip with an expected object ID and preserves the index and recovery point.
+- Tags: undo, soft, reset, initial commit, ångra, ORIG_HEAD, rollback
+- Calls: Repository.Status (src/JustAnotherGitGui/Services/Repository.cs:34), Repository.RequireUnpublished (src/JustAnotherGitGui/Services/Branches.cs:53), GitCli.Run (src/JustAnotherGitGui/Services/GitCli.cs:25), Repository.ReadState (src/JustAnotherGitGui/Services/Repository.cs:40)
+- Called-by: MainWindow.Undo (src/JustAnotherGitGui/Views/MainWindow.axaml.cs:309)
 
 #### method Repository.Discard
-- Location: src/JustAnotherGitGui/Services/Repository.cs:213
+- Location: src/JustAnotherGitGui/Services/Repository.cs:290
 - Namespace: JustAnotherGitGui.Services
 - Anchor: public async Task Discard(DiscardState expected)
 - Summary: Rechecks the confirmation and restores or deletes only the selected Git path.
 - Tags: discard, restore, delete
-- Calls: Repository.PrepareDiscard (src/JustAnotherGitGui/Services/Repository.cs:184)
-- Called-by: MainWindow.Discard (src/JustAnotherGitGui/Views/MainWindow.axaml.cs:287)
+- Calls: Repository.PrepareDiscard (src/JustAnotherGitGui/Services/Repository.cs:261)
+- Called-by: MainWindow.Discard (src/JustAnotherGitGui/Views/MainWindow.axaml.cs:288)
 
 ### class DiscardState
-- Location: src/JustAnotherGitGui/Services/Repository.cs:182
+- Location: src/JustAnotherGitGui/Services/Repository.cs:259
 - Namespace: JustAnotherGitGui.Services
 - Anchor: public sealed record DiscardState(string Root, Change File, string Status, string? Contents);
 
 #### method Repository.PrepareDiscard
-- Location: src/JustAnotherGitGui/Services/Repository.cs:184
+- Location: src/JustAnotherGitGui/Services/Repository.cs:261
 - Namespace: JustAnotherGitGui.Services
 - Anchor: public async Task<DiscardState> PrepareDiscard(Change file)
 - Summary: Captures the selected path, HEAD, index and on-disk contents before a destructive confirmation.
 - Tags: discard, stale state, binary, symlink
-- Called-by: Repository.Discard (src/JustAnotherGitGui/Services/Repository.cs:213), MainWindow.Discard (src/JustAnotherGitGui/Views/MainWindow.axaml.cs:287)
+- Called-by: Repository.Discard (src/JustAnotherGitGui/Services/Repository.cs:290), MainWindow.Discard (src/JustAnotherGitGui/Views/MainWindow.axaml.cs:288)
 
 #### method Repository.RawStatus
-- Location: src/JustAnotherGitGui/Services/Repository.cs:14
+- Location: src/JustAnotherGitGui/Services/Repository.cs:32
 - Namespace: JustAnotherGitGui.Services
 - Anchor: private Task<string> RawStatus() => git.Run(StatusArgs);
-- Called-by: Repository.Status (src/JustAnotherGitGui/Services/Repository.cs:16)
+- Called-by: Repository.Status (src/JustAnotherGitGui/Services/Repository.cs:34), Repository.UpdateIndex (src/JustAnotherGitGui/Services/Repository.cs:113)
 
 #### method Repository.CheckedPath
-- Location: src/JustAnotherGitGui/Services/Repository.cs:133
+- Location: src/JustAnotherGitGui/Services/Repository.cs:208
 - Namespace: JustAnotherGitGui.Services
 - Anchor: private string CheckedPath(string relativePath)
 
 ### class ChangeReview
-- Location: src/JustAnotherGitGui/Services/Repository.cs:147
+- Location: src/JustAnotherGitGui/Services/Repository.cs:222
 - Namespace: JustAnotherGitGui.Services
 - Anchor: public sealed record ChangeReview(string Root, Snapshot State, string Status, string[] Contents);
 
 #### method Repository.VerifyChanges
-- Location: src/JustAnotherGitGui/Services/Repository.cs:156
+- Location: src/JustAnotherGitGui/Services/Repository.cs:231
 - Namespace: JustAnotherGitGui.Services
 - Anchor: public async Task<Snapshot> VerifyChanges(ChangeReview review)
+- Called-by: Repository.CommitForPublication (src/JustAnotherGitGui/Services/Publication.cs:25)
 
 #### method Repository.ChangedContents
-- Location: src/JustAnotherGitGui/Services/Repository.cs:166
+- Location: src/JustAnotherGitGui/Services/Repository.cs:243
 - Namespace: JustAnotherGitGui.Services
 - Anchor: private async Task<string[]> ChangedContents(Snapshot state)
+- Called-by: Repository.CommitForPublication (src/JustAnotherGitGui/Services/Publication.cs:25)
 
 #### method Repository.ReadPatch
-- Location: src/JustAnotherGitGui/Services/Repository.cs:69
+- Location: src/JustAnotherGitGui/Services/Repository.cs:106
 - Namespace: JustAnotherGitGui.Services
 - Anchor: private Task<string> ReadPatch(string[] args, bool preview, bool differenceAllowed = false) =>
 - Summary: Uses the bounded preview reader for display requests and preserves full Git output for other callers.
 - Tags: diff, förhandsvisning, begränsning
-- Calls: PatchRow.ReadPreview (src/JustAnotherGitGui/Models/Patch.cs:10), GitCli.Execute (src/JustAnotherGitGui/Services/GitCli.cs:14)
-- Called-by: Repository.Diff (src/JustAnotherGitGui/Services/Repository.cs:50), Repository.ShowCommit (src/JustAnotherGitGui/Services/History.cs:62)
-
-### class CommitReview
-- Location: src/JustAnotherGitGui/Services/Repository.cs:83
-- Namespace: JustAnotherGitGui.Services
-- Anchor: public sealed record CommitReview(Snapshot State, string Index);
-- Summary: Pairs the displayed branch and file state with raw staged object IDs and modes.
-- Tags: commit, preview, index, staged, snapshot
+- Calls: PatchRow.ReadPreview (src/JustAnotherGitGui/Models/Patch.cs:10), GitCli.Execute (src/JustAnotherGitGui/Services/GitCli.cs:25)
+- Called-by: Repository.Diff (src/JustAnotherGitGui/Services/Repository.cs:82), Repository.ShowCommit (src/JustAnotherGitGui/Services/History.cs:71), Repository.TrackedPatch (src/JustAnotherGitGui/Services/Repository.cs:102)
 
 #### method Repository.CheckCommit
-- Location: src/JustAnotherGitGui/Services/Repository.cs:98
+- Location: src/JustAnotherGitGui/Services/Repository.cs:163
 - Namespace: JustAnotherGitGui.Services
-- Anchor: private async Task CheckCommit(CommitReview review, string? newBranch = null)
-- Summary: Checks the expected branch and rejects staged content changes during confirmation or checkout.
-- Tags: stale, branch, index, commit, confirmation
-- Calls: Repository.CheckWorkspace (src/JustAnotherGitGui/Services/Branches.cs:25), Repository.StagedIndex (src/JustAnotherGitGui/Services/Repository.cs:63)
-- Called-by: Repository.Commit (src/JustAnotherGitGui/Services/Repository.cs:105)
-
-#### method Repository.ReviewMainCommit
-- Location: src/JustAnotherGitGui/Services/Repository.cs:89
-- Namespace: JustAnotherGitGui.Services
-- Anchor: public async Task<CommitReview?> ReviewMainCommit(Snapshot state)
-- Summary: Checks the active branch and captures staged contents for the optional main or master confirmation.
-- Tags: main, master, guard, warning, commit, varning
-- Calls: Repository.HeadRef (src/JustAnotherGitGui/Services/Branches.cs:10), Repository.StagedIndex (src/JustAnotherGitGui/Services/Repository.cs:63)
-- Called-by: MainViewModel.Commit (src/JustAnotherGitGui/ViewModels/MainViewModel.cs:271)
-
-#### method Repository.StagedIndex
-- Location: src/JustAnotherGitGui/Services/Repository.cs:63
-- Summary: Reads raw staged paths, modes and full object IDs without rendering patches.
-- Tags: index, staged, object id, diff, ändringar
-- Calls: GitCli.Run (src/JustAnotherGitGui/Services/GitCli.cs:12)
-- Called-by: Repository.ReviewMainCommit (src/JustAnotherGitGui/Services/Repository.cs:89), Repository.CheckCommit (src/JustAnotherGitGui/Services/Repository.cs:98)
+- Anchor: internal async Task CheckCommit(Snapshot expected)
+- Summary: Rejects changes to the displayed branch, commit, merge or staged file versions before writing.
+- Tags: stale, branch, index, commit, confirmation, staged, merge
+- Calls: Repository.CheckWorkspace (src/JustAnotherGitGui/Services/Branches.cs:34), Repository.ReadState (src/JustAnotherGitGui/Services/Repository.cs:40)
+- Called-by: Repository.Commit (src/JustAnotherGitGui/Services/Repository.cs:175), MainViewModel.Commit (src/JustAnotherGitGui/ViewModels/MainViewModel.cs:335)
 
 #### method Repository.CountOutgoing
-- Location: src/JustAnotherGitGui/Services/Repository.cs:31
+- Location: src/JustAnotherGitGui/Services/Repository.cs:64
 - Namespace: JustAnotherGitGui.Services
 - Anchor: private async Task<int> CountOutgoing(Snapshot state)
-- Summary: Counts commits ahead of the Push destination, excluding shared origin history on new branches.
-- Tags: push badge, opushade commits, räknare, origin
+- Summary: Counts unpublished commits relative to the Push destination, excluding all known remote history when the destination is missing.
+- Tags: push badge, opushade commits, räknare, origin, ahead, push, utgående, opushat
+
+#### method Repository.UpdateIndex
+- Location: src/JustAnotherGitGui/Services/Repository.cs:113
+- Namespace: JustAnotherGitGui.Services
+- Anchor: private async Task UpdateIndex(bool stage, string[] files)
+- Summary: Rechecks conflicts and file versus directory collisions before sending exactly the selected paths as NUL-separated standard input.
+- Tags: stage, unstage, konflikt, index, långa filnamn, filtrering
+- Calls: Repository.Ancestors (src/JustAnotherGitGui/Services/Repository.cs:139), Repository.RawStatus (src/JustAnotherGitGui/Services/Repository.cs:32), GitCli.Execute (src/JustAnotherGitGui/Services/GitCli.cs:30)
+- Called-by: Repository.Stage (src/JustAnotherGitGui/Services/Repository.cs:110), Repository.Unstage (src/JustAnotherGitGui/Services/Repository.cs:111)
+
+#### method Repository.ApplyPrefix
+- Location: src/JustAnotherGitGui/Services/Repository.cs:147
+- Namespace: JustAnotherGitGui.Services
+- Anchor: public static string ApplyPrefix(string summary, string prefix)
+- Summary: Completes a partial prefix or replaces a recognized Conventional Commit prefix while keeping the message.
+- Tags: prefix, commit, förslag
+- Called-by: MainWindow.Prefix (src/JustAnotherGitGui/Views/MainWindow.axaml.cs:279)
+
+#### method Repository.WithRepositoryState
+- Location: src/JustAnotherGitGui/Services/Repository.cs:46
+- Namespace: JustAnotherGitGui.Services
+- Anchor: private async Task<Snapshot> WithRepositoryState(Snapshot state)
+- Summary: Reads the per-checkout merge parent and distinguishes detached HEAD from a branch named (detached).
+- Tags: merge_head, frikopplad, grennamn
+- Calls: Repository.HeadRef (src/JustAnotherGitGui/Services/Branches.cs:11)
+- Called-by: Repository.ReadState (src/JustAnotherGitGui/Services/Repository.cs:40)
+
+#### method Repository.TrackedPatch
+- Location: src/JustAnotherGitGui/Services/Repository.cs:102
+- Namespace: JustAnotherGitGui.Services
+- Anchor: private Task<string> TrackedPatch(string[] args, string file, bool preview) =>
+- Summary: Excludes descendants from a literal single-file diff even after a file becomes a directory.
+- Tags: filbyte, historik, undermapp
+- Calls: Repository.ReadPatch (src/JustAnotherGitGui/Services/Repository.cs:106)
+- Called-by: Repository.ShowCommit (src/JustAnotherGitGui/Services/History.cs:71)
+
+#### method Repository.Ancestors
+- Location: src/JustAnotherGitGui/Services/Repository.cs:139
+- Namespace: JustAnotherGitGui.Services
+- Anchor: private static IEnumerable<string> Ancestors(string file)
+- Called-by: Repository.UpdateIndex (src/JustAnotherGitGui/Services/Repository.cs:113)
+
+#### method Repository.ReadState
+- Location: src/JustAnotherGitGui/Services/Repository.cs:40
+- Namespace: JustAnotherGitGui.Services
+- Anchor: private async Task<Snapshot> ReadState(Snapshot? previous = null)
+- Summary: Reads current checkout, staged entries and merge state for local checks without counting outgoing commits.
+- Tags: status, index, git, merge
+- Calls: Snapshot.Read (src/JustAnotherGitGui/Models/Changes.cs:41), Repository.WithRepositoryState (src/JustAnotherGitGui/Services/Repository.cs:46)
+- Called-by: Repository.CheckCommit (src/JustAnotherGitGui/Services/Repository.cs:163), Repository.Undo (src/JustAnotherGitGui/Services/Repository.cs:189)
+
+#### method Repository.Locate
+- Location: src/JustAnotherGitGui/Services/Repository.cs:13
+- Namespace: JustAnotherGitGui.Services
+- Anchor: internal static async Task<(string Root, string Admin)> Locate(GitCli cli, bool requireRoot)
+- Summary: Gets Git's absolute checkout and administrative paths and verifies the effective worktree when a root is required.
+- Tags: gitdir, reporot, nästlat repo
+- Called-by: MainWindow.Publish (src/JustAnotherGitGui/Views/GitHubActions.cs:97), Repository.CheckLocation (src/JustAnotherGitGui/Services/Repository.cs:24), MainViewModel.Open (src/JustAnotherGitGui/ViewModels/MainViewModel.cs:424)
+
+#### method Repository.CheckLocation
+- Location: src/JustAnotherGitGui/Services/Repository.cs:24
+- Namespace: JustAnotherGitGui.Services
+- Anchor: internal async Task CheckLocation(string expectedAdmin)
+- Summary: Rejects a tab whose Git directory was replaced, including a linked checkout with a different gitfile.
+- Tags: flik, worktree, fel repo
+- Calls: Repository.Locate (src/JustAnotherGitGui/Services/Repository.cs:13)
+- Called-by: MainWindow.Publish (src/JustAnotherGitGui/Views/GitHubActions.cs:97), Tab.CheckedRepository (src/JustAnotherGitGui/ViewModels/MainViewModel.cs:17)
+
+#### method Repository.ReviewChanges
+- Location: src/JustAnotherGitGui/Services/Repository.cs:224
+- Namespace: JustAnotherGitGui.Services
+- Anchor: public async Task<ChangeReview> ReviewChanges()
+- Summary: Captures the raw status, merge state and working file hashes before reset or publication.
+- Tags: publicering, återställning, merge
 
 ## src/JustAnotherGitGui/Services/GitCli.cs
 
 ### class GitCli
 - Location: src/JustAnotherGitGui/Services/GitCli.cs:8
 - Namespace: JustAnotherGitGui.Services
-- Anchor: public sealed class GitCli(string directory, CancellationToken cancellation = default, string executable = "git")
-- Summary: Runs cancellable Git processes with literal arguments.
-- Tags: CLI, git
+- Anchor: public sealed class GitCli(string directory, CancellationToken cancellation = default, string executable = "git",
+- Summary: Runs cancellable Git processes and prevents repository operations from implicitly walking into a parent checkout.
+- Tags: CLI, git, repository root, nested, föräldrarepo, utf-8
 
 #### method GitCli.Run
-- Location: src/JustAnotherGitGui/Services/GitCli.cs:12
+- Location: src/JustAnotherGitGui/Services/GitCli.cs:25
 - Namespace: JustAnotherGitGui.Services
 - Anchor: public Task<string> Run(params string[] args) => Execute(args);
-- Called-by: Repository.Status (src/JustAnotherGitGui/Services/Repository.cs:16), Repository.Switch (src/JustAnotherGitGui/Services/Branches.cs:13), Repository.CreateBranch (src/JustAnotherGitGui/Services/Branches.cs:34), Repository.RequireUnpublished (src/JustAnotherGitGui/Services/Branches.cs:42), Repository.MoveParent (src/JustAnotherGitGui/Services/Branches.cs:50), Repository.MoveCommitToNewBranch (src/JustAnotherGitGui/Services/Branches.cs:67), Repository.StagedIndex (src/JustAnotherGitGui/Services/Repository.cs:63), Repository.Commit (src/JustAnotherGitGui/Services/Repository.cs:105), Repository.Undo (src/JustAnotherGitGui/Services/Repository.cs:119)
+- Called-by: Repository.Status (src/JustAnotherGitGui/Services/Repository.cs:34), Repository.Switch (src/JustAnotherGitGui/Services/Branches.cs:22), Repository.CreateBranch (src/JustAnotherGitGui/Services/Branches.cs:45), Repository.RequireUnpublished (src/JustAnotherGitGui/Services/Branches.cs:53), Repository.MoveParent (src/JustAnotherGitGui/Services/Branches.cs:61), Repository.MoveCommitToNewBranch (src/JustAnotherGitGui/Services/Branches.cs:78), Repository.Commit (src/JustAnotherGitGui/Services/Repository.cs:175), Repository.Undo (src/JustAnotherGitGui/Services/Repository.cs:189)
 
 #### method GitCli.Execute
-- Location: src/JustAnotherGitGui/Services/GitCli.cs:17
+- Location: src/JustAnotherGitGui/Services/GitCli.cs:30
 - Namespace: JustAnotherGitGui.Services
 - Anchor: internal async Task<T> Execute<T>(string[] args, Func<StreamReader, Task<T>> reader,
-- Summary: Starts a cancellable Git subprocess, optionally writes UTF-8 input, reads output and verifies the exit status.
-- Tags: git, cancellation, avbryt, process, stdin, subprocess, gitkommando
-- Called-by: Repository.Diff (src/JustAnotherGitGui/Services/Repository.cs:50), Repository.ShowCommit (src/JustAnotherGitGui/Services/History.cs:62), Repository.Status (src/JustAnotherGitGui/Services/Repository.cs:16), Repository.ReadPatch (src/JustAnotherGitGui/Services/Repository.cs:69), Repository.HeadRef (src/JustAnotherGitGui/Services/Branches.cs:10), Repository.MoveCommitToNewBranch (src/JustAnotherGitGui/Services/Branches.cs:67)
+- Summary: Uses strict UTF-8 for machine output, permits legacy patch content and stops Git when a reader or cancellation interrupts the command.
+- Tags: git, cancellation, avbryt, process, stdin, subprocess, gitkommando, ogiltiga tecken, pathspec, avbrott
+- Called-by: Repository.Diff (src/JustAnotherGitGui/Services/Repository.cs:82), Repository.ShowCommit (src/JustAnotherGitGui/Services/History.cs:71), Repository.Status (src/JustAnotherGitGui/Services/Repository.cs:34), Repository.ReadPatch (src/JustAnotherGitGui/Services/Repository.cs:106), Repository.HeadRef (src/JustAnotherGitGui/Services/Branches.cs:11), Repository.MoveCommitToNewBranch (src/JustAnotherGitGui/Services/Branches.cs:78), Repository.UpdateIndex (src/JustAnotherGitGui/Services/Repository.cs:113)
+
+#### method GitCli.Normalize
+- Location: src/JustAnotherGitGui/Services/GitCli.cs:14
+- Namespace: JustAnotherGitGui.Services
+- Anchor: private static string Normalize(string folder)
+- Summary: Normalizes legacy Windows drive and UNC paths before comparing a stored root with Git.
+- Tags: windows, UNC, äldre sessioner
 
 ## tests/JustAnotherGitGui.Tests/WorkspaceTests.cs
 
@@ -1414,32 +1732,32 @@
 - Tags: integration, workspace
 
 #### method WorkspaceTests.SwitchKeepsDraftAndIndexSeparate
-- Location: tests/JustAnotherGitGui.Tests/WorkspaceTests.cs:117
+- Location: tests/JustAnotherGitGui.Tests/WorkspaceTests.cs:144
 - Namespace: JustAnotherGitGui.Tests
 - Anchor: public async Task SwitchKeepsDraftAndIndexSeparate()
 
 #### method WorkspaceTests.WaitForPreview
-- Location: tests/JustAnotherGitGui.Tests/WorkspaceTests.cs:161
+- Location: tests/JustAnotherGitGui.Tests/WorkspaceTests.cs:188
 - Namespace: JustAnotherGitGui.Tests
 - Anchor: private static async Task WaitForPreview(MainViewModel vm, string text)
 
 #### method WorkspaceTests.FilteredStageAndFailedCommitPreserveWork
-- Location: tests/JustAnotherGitGui.Tests/WorkspaceTests.cs:168
+- Location: tests/JustAnotherGitGui.Tests/WorkspaceTests.cs:195
 - Namespace: JustAnotherGitGui.Tests
 - Anchor: public async Task FilteredStageAndFailedCommitPreserveWork()
 
 #### method WorkspaceTests.HistoryPagesStayOnOriginalHead
-- Location: tests/JustAnotherGitGui.Tests/WorkspaceTests.cs:301
+- Location: tests/JustAnotherGitGui.Tests/WorkspaceTests.cs:328
 - Namespace: JustAnotherGitGui.Tests
 - Anchor: public async Task HistoryPagesStayOnOriginalHead()
 
 #### method WorkspaceTests.LongPatchAndMissingFolder
-- Location: tests/JustAnotherGitGui.Tests/WorkspaceTests.cs:517
+- Location: tests/JustAnotherGitGui.Tests/WorkspaceTests.cs:547
 - Namespace: JustAnotherGitGui.Tests
 - Anchor: public async Task LongPatchAndMissingFolder()
 
 #### method WorkspaceTests.MultipleHunksAndBinaryFiles
-- Location: tests/JustAnotherGitGui.Tests/WorkspaceTests.cs:536
+- Location: tests/JustAnotherGitGui.Tests/WorkspaceTests.cs:566
 - Namespace: JustAnotherGitGui.Tests
 - Anchor: public async Task MultipleHunksAndBinaryFiles()
 
@@ -1449,93 +1767,100 @@
 - Anchor: public async Task LegacyTabsAndMetadataSurviveRestartWithoutRewritingOriginals()
 
 #### method WorkspaceTests.MalformedConfigKeepsExplicitRepositoryUsable
-- Location: tests/JustAnotherGitGui.Tests/WorkspaceTests.cs:80
+- Location: tests/JustAnotherGitGui.Tests/WorkspaceTests.cs:83
 - Namespace: JustAnotherGitGui.Tests
 - Anchor: public async Task MalformedConfigKeepsExplicitRepositoryUsable(string file, string data)
 
 #### method WorkspaceTests.InvalidMetadataCannotReplaceLegacyData
-- Location: tests/JustAnotherGitGui.Tests/WorkspaceTests.cs:103
+- Location: tests/JustAnotherGitGui.Tests/WorkspaceTests.cs:130
 - Namespace: JustAnotherGitGui.Tests
 - Anchor: public void InvalidMetadataCannotReplaceLegacyData()
 
 #### method WorkspaceTests.StatusPreservesLiteralPathsAndRejectsBrokenRecords
-- Location: tests/JustAnotherGitGui.Tests/WorkspaceTests.cs:320
+- Location: tests/JustAnotherGitGui.Tests/WorkspaceTests.cs:347
 - Namespace: JustAnotherGitGui.Tests
 - Anchor: public void StatusPreservesLiteralPathsAndRejectsBrokenRecords()
 
 #### method WorkspaceTests.FilterReusesListsAndRefreshesHiddenFiles
-- Location: tests/JustAnotherGitGui.Tests/WorkspaceTests.cs:398
+- Location: tests/JustAnotherGitGui.Tests/WorkspaceTests.cs:428
 - Namespace: JustAnotherGitGui.Tests
 - Anchor: public async Task FilterReusesListsAndRefreshesHiddenFiles()
 - Summary: Checks stable lists, fresh diff text and hidden staged changes after filtering.
 - Tags: performance, prestanda, workspace
 
 #### method WorkspaceTests.SplitPreviewPairsAcrossTheLimitAndKeepsLineNumbers
-- Location: tests/JustAnotherGitGui.Tests/WorkspaceTests.cs:439
+- Location: tests/JustAnotherGitGui.Tests/WorkspaceTests.cs:469
 - Namespace: JustAnotherGitGui.Tests
 - Anchor: public void SplitPreviewPairsAcrossTheLimitAndKeepsLineNumbers()
 - Summary: Checks deletion runs larger than the preview limit in both modes.
 - Tags: performance, prestanda, workspace
 
 #### method WorkspaceTests.ExtraAdditionsAndContextKeepTheirColumnsInBothModes
-- Location: tests/JustAnotherGitGui.Tests/WorkspaceTests.cs:505
+- Location: tests/JustAnotherGitGui.Tests/WorkspaceTests.cs:535
 - Namespace: JustAnotherGitGui.Tests
 - Anchor: public void ExtraAdditionsAndContextKeepTheirColumnsInBothModes()
 
 #### method WorkspaceTests.BoundedPreviewsMatchFullGitOutputAcrossLongDeletionAndAdditionRuns
-- Location: tests/JustAnotherGitGui.Tests/WorkspaceTests.cs:455
+- Location: tests/JustAnotherGitGui.Tests/WorkspaceTests.cs:485
 - Namespace: JustAnotherGitGui.Tests
 - Anchor: public async Task BoundedPreviewsMatchFullGitOutputAcrossLongDeletionAndAdditionRuns()
 - Summary: Checks long replacements in worktree, index and history previews against full Git output.
 - Tags: preview, prestanda, förhandsvisning
 
 #### method WorkspaceTests.UntrackedPreviewCountsTheHunkHeaderAtTheLimit
-- Location: tests/JustAnotherGitGui.Tests/WorkspaceTests.cs:491
+- Location: tests/JustAnotherGitGui.Tests/WorkspaceTests.cs:521
 - Namespace: JustAnotherGitGui.Tests
 - Anchor: public async Task UntrackedPreviewCountsTheHunkHeaderAtTheLimit(int lines, bool truncated)
 
 #### method WorkspaceTests.StatusRefreshHandlesMatchingChunksNewPathsAndShorterOutput
-- Location: tests/JustAnotherGitGui.Tests/WorkspaceTests.cs:335
+- Location: tests/JustAnotherGitGui.Tests/WorkspaceTests.cs:365
 - Namespace: JustAnotherGitGui.Tests
 - Anchor: public async Task StatusRefreshHandlesMatchingChunksNewPathsAndShorterOutput()
 - Summary: Compares fresh Git output with incremental status reads across additions, deletions and staging.
 - Tags: regression, status, uppdatering
 
 #### method WorkspaceTests.IdenticalStatusStillChecksPendingMerge
-- Location: tests/JustAnotherGitGui.Tests/WorkspaceTests.cs:382
+- Location: tests/JustAnotherGitGui.Tests/WorkspaceTests.cs:412
 - Namespace: JustAnotherGitGui.Tests
 - Anchor: public async Task IdenticalStatusStillChecksPendingMerge()
 
 #### method WorkspaceTests.InvalidStatusStopsGitEvenWhenTheRemainingOutputExceedsThePipe
-- Location: tests/JustAnotherGitGui.Tests/WorkspaceTests.cs:369
+- Location: tests/JustAnotherGitGui.Tests/WorkspaceTests.cs:399
 - Namespace: JustAnotherGitGui.Tests
 - Anchor: public async Task InvalidStatusStopsGitEvenWhenTheRemainingOutputExceedsThePipe()
 - Summary: Checks that a malformed filename aborts a large Git output stream and a later refresh succeeds.
 - Tags: git, status, felhantering, test
 
 #### method WorkspaceTests.CommitWarningProtectsTheFirstCommitAndRetainsDraftAfterRejection
-- Location: tests/JustAnotherGitGui.Tests/WorkspaceTests.cs:201
+- Location: tests/JustAnotherGitGui.Tests/WorkspaceTests.cs:228
 - Namespace: JustAnotherGitGui.Tests
 - Anchor: public async Task CommitWarningProtectsTheFirstCommitAndRetainsDraftAfterRejection()
 - Summary: Covers unborn branches, message rules, pre-commit rejection, retained work and retry.
 - Tags: test, warning, retry, draft, first commit
-- Calls: MainViewModel.Commit (src/JustAnotherGitGui/ViewModels/MainViewModel.cs:271)
+- Calls: MainViewModel.Commit (src/JustAnotherGitGui/ViewModels/MainViewModel.cs:335)
 
 #### method WorkspaceTests.CommitWarningStopsWhenBranchOrStagedContentsChange
-- Location: tests/JustAnotherGitGui.Tests/WorkspaceTests.cs:242
+- Location: tests/JustAnotherGitGui.Tests/WorkspaceTests.cs:269
 - Namespace: JustAnotherGitGui.Tests
 - Anchor: public async Task CommitWarningStopsWhenBranchOrStagedContentsChange(bool switchBranch)
 - Summary: Changes the active branch or restages one path while the commit prompt is open.
 - Tags: test, warning, stage, changed index, race
-- Calls: MainViewModel.Commit (src/JustAnotherGitGui/ViewModels/MainViewModel.cs:271)
+- Calls: MainViewModel.Commit (src/JustAnotherGitGui/ViewModels/MainViewModel.cs:335)
 
 #### method WorkspaceTests.ExternalCheckoutCannotBypassTheCommitWarning
-- Location: tests/JustAnotherGitGui.Tests/WorkspaceTests.cs:275
+- Location: tests/JustAnotherGitGui.Tests/WorkspaceTests.cs:302
 - Namespace: JustAnotherGitGui.Tests
 - Anchor: public async Task ExternalCheckoutCannotBypassTheCommitWarning()
 - Summary: Checks for an external switch to main even when the displayed branch is a feature.
 - Tags: test, checkout, warning, stale, main
-- Calls: MainViewModel.Commit (src/JustAnotherGitGui/ViewModels/MainViewModel.cs:271)
+- Calls: MainViewModel.Commit (src/JustAnotherGitGui/ViewModels/MainViewModel.cs:335)
+
+#### method WorkspaceTests.MissingLegacyFieldsUseDefaultsAndLeaveOriginalFilesIntact
+- Location: tests/JustAnotherGitGui.Tests/WorkspaceTests.cs:110
+- Namespace: JustAnotherGitGui.Tests
+- Anchor: public async Task MissingLegacyFieldsUseDefaultsAndLeaveOriginalFilesIntact()
+- Summary: Checks default settings and startup when legacy JSON omits optional fields.
+- Tags: legacy, migration, inställningar
 
 ## tests/JustAnotherGitGui.Tests/RepositoryTests.cs
 
@@ -1543,6 +1868,8 @@
 - Location: tests/JustAnotherGitGui.Tests/RepositoryTests.cs:8
 - Namespace: JustAnotherGitGui.Tests
 - Anchor: public sealed class Sandbox : IDisposable
+- Summary: Creates a disposable repository, temporary configuration and test author for Git integration tests.
+- Tags: temporary repository, Git, testmiljö
 
 #### method Sandbox.Init
 - Location: tests/JustAnotherGitGui.Tests/RepositoryTests.cs:15
@@ -1602,22 +1929,22 @@
 - Anchor: public async Task RealConflict()
 
 #### method RepositoryTests.WorktreeReviewAndMetadata
-- Location: tests/JustAnotherGitGui.Tests/RepositoryTests.cs:527
+- Location: tests/JustAnotherGitGui.Tests/RepositoryTests.cs:564
 - Namespace: JustAnotherGitGui.Tests
 - Anchor: public async Task WorktreeReviewAndMetadata()
 
 #### method RepositoryTests.RemoteLifecycleAndTagRollback
-- Location: tests/JustAnotherGitGui.Tests/RepositoryTests.cs:876
+- Location: tests/JustAnotherGitGui.Tests/RepositoryTests.cs:914
 - Namespace: JustAnotherGitGui.Tests
 - Anchor: public async Task RemoteLifecycleAndTagRollback()
 
 #### method RepositoryTests.InvalidAndCancelled
-- Location: tests/JustAnotherGitGui.Tests/RepositoryTests.cs:923
+- Location: tests/JustAnotherGitGui.Tests/RepositoryTests.cs:961
 - Namespace: JustAnotherGitGui.Tests
 - Anchor: public async Task InvalidAndCancelled()
 
 #### method RepositoryTests.LegacySessionAndPreferences
-- Location: tests/JustAnotherGitGui.Tests/RepositoryTests.cs:939
+- Location: tests/JustAnotherGitGui.Tests/RepositoryTests.cs:977
 - Namespace: JustAnotherGitGui.Tests
 - Anchor: public async Task LegacySessionAndPreferences()
 
@@ -1642,90 +1969,92 @@
 - Anchor: public async Task DiscardDoesNotFollowLinksOrEnterNestedRepositories()
 
 #### method RepositoryTests.BranchCreationAndCheckoutProtectLocalWork
-- Location: tests/JustAnotherGitGui.Tests/RepositoryTests.cs:555
+- Location: tests/JustAnotherGitGui.Tests/RepositoryTests.cs:592
 - Namespace: JustAnotherGitGui.Tests
 - Anchor: public async Task BranchCreationAndCheckoutProtectLocalWork()
+- Summary: Checks local and ignored edits, the named blocking path in the checkout error and an unchanged index after a rejected switch.
+- Tags: branch, checkout, git switch
 
 #### method RepositoryTests.CleanupProtectsActiveUnmergedAndRestoredUpstreams
-- Location: tests/JustAnotherGitGui.Tests/RepositoryTests.cs:585
+- Location: tests/JustAnotherGitGui.Tests/RepositoryTests.cs:623
 - Namespace: JustAnotherGitGui.Tests
 - Anchor: public async Task CleanupProtectsActiveUnmergedAndRestoredUpstreams()
 
 #### method RepositoryTests.ReleaseVersions
-- Location: tests/JustAnotherGitGui.Tests/RepositoryTests.cs:625
+- Location: tests/JustAnotherGitGui.Tests/RepositoryTests.cs:663
 - Namespace: JustAnotherGitGui.Tests
 - Anchor: public void ReleaseVersions(string name, bool valid) => Assert.Equal(valid, Repository.IsVersion(name));
 
 #### method RepositoryTests.TagPublishesOnlyTheRequestedReleaseAndPreservesExistingRefs
-- Location: tests/JustAnotherGitGui.Tests/RepositoryTests.cs:628
+- Location: tests/JustAnotherGitGui.Tests/RepositoryTests.cs:666
 - Namespace: JustAnotherGitGui.Tests
 - Anchor: public async Task TagPublishesOnlyTheRequestedReleaseAndPreservesExistingRefs()
 
 #### method RepositoryTests.CloneFailuresPreserveDestinationAndExistingOrigin
-- Location: tests/JustAnotherGitGui.Tests/RepositoryTests.cs:659
+- Location: tests/JustAnotherGitGui.Tests/RepositoryTests.cs:697
 - Namespace: JustAnotherGitGui.Tests
 - Anchor: public async Task CloneFailuresPreserveDestinationAndExistingOrigin()
 
 #### method RepositoryTests.NewBranchDoesNotInheritTheStartingBranchUpstream
-- Location: tests/JustAnotherGitGui.Tests/RepositoryTests.cs:675
+- Location: tests/JustAnotherGitGui.Tests/RepositoryTests.cs:713
 - Namespace: JustAnotherGitGui.Tests
 - Anchor: public async Task NewBranchDoesNotInheritTheStartingBranchUpstream()
 - Summary: Checks branch creation and first push with inherited tracking enabled.
 - Tags: push, origin, upstream
 
 #### method RepositoryTests.PushRecreatesDeletedBranchWithOrWithoutPruning
-- Location: tests/JustAnotherGitGui.Tests/RepositoryTests.cs:701
+- Location: tests/JustAnotherGitGui.Tests/RepositoryTests.cs:739
 - Namespace: JustAnotherGitGui.Tests
 - Anchor: public async Task PushRecreatesDeletedBranchWithOrWithoutPruning(bool prune)
 - Summary: Checks remote branch recreation with stale or pruned tracking refs.
 - Tags: push, origin, upstream
 
 #### method RepositoryTests.PushTracksNewBranchInSingleBranchClone
-- Location: tests/JustAnotherGitGui.Tests/RepositoryTests.cs:739
+- Location: tests/JustAnotherGitGui.Tests/RepositoryTests.cs:777
 - Namespace: JustAnotherGitGui.Tests
 - Anchor: public async Task PushTracksNewBranchInSingleBranchClone()
 - Summary: Verifies fetch configuration after accepted and rejected pushes from a narrow clone.
 - Tags: push, origin, upstream
 
 #### method RepositoryTests.PushRejectsMissingOriginDetachedHeadAndUnexpectedBranch
-- Location: tests/JustAnotherGitGui.Tests/RepositoryTests.cs:772
+- Location: tests/JustAnotherGitGui.Tests/RepositoryTests.cs:810
 - Namespace: JustAnotherGitGui.Tests
 - Anchor: public async Task PushRejectsMissingOriginDetachedHeadAndUnexpectedBranch()
 - Summary: Verifies that no remote branches are written when push preconditions fail.
 - Tags: push, origin, upstream
 
 #### method RepositoryTests.ConflictPreservesLineEndingsAndRejectsUnsafeInput
-- Location: tests/JustAnotherGitGui.Tests/RepositoryTests.cs:453
+- Location: tests/JustAnotherGitGui.Tests/RepositoryTests.cs:484
 - Namespace: JustAnotherGitGui.Tests
 - Anchor: public void ConflictPreservesLineEndingsAndRejectsUnsafeInput()
 
 #### method RepositoryTests.ResetRejectsStaleWorkspaceAndMissingRemoteBranch
-- Location: tests/JustAnotherGitGui.Tests/RepositoryTests.cs:818
+- Location: tests/JustAnotherGitGui.Tests/RepositoryTests.cs:856
 - Namespace: JustAnotherGitGui.Tests
 - Anchor: public async Task ResetRejectsStaleWorkspaceAndMissingRemoteBranch()
 
 #### method RepositoryTests.ResetRefusesToOverwriteIgnoredPaths
-- Location: tests/JustAnotherGitGui.Tests/RepositoryTests.cs:853
+- Location: tests/JustAnotherGitGui.Tests/RepositoryTests.cs:891
 - Namespace: JustAnotherGitGui.Tests
 - Anchor: public async Task ResetRefusesToOverwriteIgnoredPaths(string name)
 
 #### method RepositoryTests.ResetCleanupRemovesLinksWithoutFollowingTargets
-- Location: tests/JustAnotherGitGui.Tests/RepositoryTests.cs:791
+- Location: tests/JustAnotherGitGui.Tests/RepositoryTests.cs:829
 - Namespace: JustAnotherGitGui.Tests
 - Anchor: public async Task ResetCleanupRemovesLinksWithoutFollowingTargets()
 
 #### method RepositoryTests.ConflictChoicesKeepCommonLinesInOrderAndDistinguishDeletionFromClear
-- Location: tests/JustAnotherGitGui.Tests/RepositoryTests.cs:475
+- Location: tests/JustAnotherGitGui.Tests/RepositoryTests.cs:510
 - Namespace: JustAnotherGitGui.Tests
 - Anchor: public void ConflictChoicesKeepCommonLinesInOrderAndDistinguishDeletionFromClear()
 
 #### method RepositoryTests.ConflictSectionEditsUseFileTerminatorsAndProtectExternalChanges
-- Location: tests/JustAnotherGitGui.Tests/RepositoryTests.cs:512
+- Location: tests/JustAnotherGitGui.Tests/RepositoryTests.cs:549
 - Namespace: JustAnotherGitGui.Tests
 - Anchor: public void ConflictSectionEditsUseFileTerminatorsAndProtectExternalChanges()
 
 #### method RepositoryTests.ConflictStagingCanRetryALockedIndexWithoutOverwritingExternalEdits
-- Location: tests/JustAnotherGitGui.Tests/RepositoryTests.cs:415
+- Location: tests/JustAnotherGitGui.Tests/RepositoryTests.cs:446
 - Namespace: JustAnotherGitGui.Tests
 - Anchor: public async Task ConflictStagingCanRetryALockedIndexWithoutOverwritingExternalEdits()
 
@@ -1735,7 +2064,7 @@
 - Anchor: public async Task MoveCommitPreservesIdentityIndexAndUncommittedWork()
 - Summary: Checks exact commit identity, independent upstream state, mixed staging and untracked files.
 - Tags: test, move, commit, mixed index, master
-- Calls: Repository.MoveCommitToNewBranch (src/JustAnotherGitGui/Services/Branches.cs:67)
+- Calls: Repository.MoveCommitToNewBranch (src/JustAnotherGitGui/Services/Branches.cs:78)
 
 #### method RepositoryTests.MoveRejectsPublishedDetachedAndOutdatedCommits
 - Location: tests/JustAnotherGitGui.Tests/RepositoryTests.cs:290
@@ -1743,7 +2072,7 @@
 - Anchor: public async Task MoveRejectsPublishedDetachedAndOutdatedCommits()
 - Summary: Rejects root commits, remote descendants, detached HEAD and stale branch previews.
 - Tags: test, move, remote, guard, detached
-- Calls: Repository.MoveCommitToNewBranch (src/JustAnotherGitGui/Services/Branches.cs:67)
+- Calls: Repository.MoveCommitToNewBranch (src/JustAnotherGitGui/Services/Branches.cs:78)
 
 #### method RepositoryTests.MoveRejectsInvalidOrOccupiedBranchesAndMerges
 - Location: tests/JustAnotherGitGui.Tests/RepositoryTests.cs:315
@@ -1751,7 +2080,7 @@
 - Anchor: public async Task MoveRejectsInvalidOrOccupiedBranchesAndMerges()
 - Summary: Checks branch validation, existing names, a pending merge and a merge tip.
 - Tags: test, merge, move, branch, conflict
-- Calls: Repository.MoveCommitToNewBranch (src/JustAnotherGitGui/Services/Branches.cs:67)
+- Calls: Repository.MoveCommitToNewBranch (src/JustAnotherGitGui/Services/Branches.cs:78)
 
 #### method RepositoryTests.MoveStopsIfCheckoutHookChangesEitherTipOrPublishesTheCommit
 - Location: tests/JustAnotherGitGui.Tests/RepositoryTests.cs:347
@@ -1759,7 +2088,7 @@
 - Anchor: public async Task MoveStopsIfCheckoutHookChangesEitherTipOrPublishesTheCommit(string changed)
 - Summary: Uses real hooks to change the source, target or remote refs during checkout and verifies safe failure.
 - Tags: test, hook, race, transaction, move
-- Calls: Repository.MoveCommitToNewBranch (src/JustAnotherGitGui/Services/Branches.cs:67)
+- Calls: Repository.MoveCommitToNewBranch (src/JustAnotherGitGui/Services/Branches.cs:78)
 
 #### method RepositoryTests.MoveDoesNotRewindABranchCheckedOutInAnotherWorktree
 - Location: tests/JustAnotherGitGui.Tests/RepositoryTests.cs:367
@@ -1767,7 +2096,21 @@
 - Anchor: public async Task MoveDoesNotRewindABranchCheckedOutInAnotherWorktree()
 - Summary: Checks that a second worktree blocks the move before a new branch is created.
 - Tags: test, move, worktree, branch
-- Calls: Repository.MoveCommitToNewBranch (src/JustAnotherGitGui/Services/Branches.cs:67)
+- Calls: Repository.MoveCommitToNewBranch (src/JustAnotherGitGui/Services/Branches.cs:78)
+
+#### method RepositoryTests.OutgoingCountsLocalHistoryUntilPublishedAndIgnoresDetachedHead
+- Location: tests/JustAnotherGitGui.Tests/RepositoryTests.cs:424
+- Namespace: JustAnotherGitGui.Tests
+- Anchor: public async Task OutgoingCountsLocalHistoryUntilPublishedAndIgnoresDetachedHead()
+- Summary: Checks the Push count before an origin exists and on detached HEAD.
+- Tags: unpublished, outgoing, opushat
+
+#### method RepositoryTests.PrefixReplacesPartialInputAndPreservesSummary
+- Location: tests/JustAnotherGitGui.Tests/RepositoryTests.cs:442
+- Namespace: JustAnotherGitGui.Tests
+- Anchor: public void PrefixReplacesPartialInputAndPreservesSummary(string current, string expected) =>
+- Summary: Covers completing typed prefixes and retaining an existing commit subject.
+- Tags: prefix, conventional commits, rubrik
 
 ## src/JustAnotherGitGui/Views/BranchPicker.cs
 
@@ -1817,7 +2160,7 @@
 - Location: src/JustAnotherGitGui/Views/BranchPicker.cs:31
 - Namespace: JustAnotherGitGui.Views
 - Anchor: private async Task ShowBranches(BranchPage page)
-- Calls: Repository.Branches (src/JustAnotherGitGui/Services/Branches.cs:9), Repository.StaleBranches (src/JustAnotherGitGui/Services/Branches.cs:93)
+- Calls: Repository.Branches (src/JustAnotherGitGui/Services/Branches.cs:9), Repository.StaleBranches (src/JustAnotherGitGui/Services/Branches.cs:104)
 
 #### method MainWindow.FilterBranches
 - Location: src/JustAnotherGitGui/Views/BranchPicker.cs:82
@@ -1853,7 +2196,7 @@
 - Location: src/JustAnotherGitGui/Views/BranchPicker.cs:160
 - Namespace: JustAnotherGitGui.Views
 - Anchor: private async void RunBranchAction(string name)
-- Calls: Repository.Switch (src/JustAnotherGitGui/Services/Branches.cs:13), Repository.DeleteMerged (src/JustAnotherGitGui/Services/Branches.cs:117)
+- Calls: Repository.Switch (src/JustAnotherGitGui/Services/Branches.cs:22), Repository.DeleteMerged (src/JustAnotherGitGui/Services/Branches.cs:128)
 
 #### method MainWindow.ConfirmBranchAction
 - Location: src/JustAnotherGitGui/Views/BranchPicker.cs:132
@@ -1875,8 +2218,8 @@
 - Anchor: private async void Clone(object? sender, RoutedEventArgs e) => await VM.Run("Clone", async ct =>
 - Summary: Prompts for a Git URL and reports cancellation before choosing a destination.
 - Tags: clone, URL, klona, welcome
-- Calls: MainWindow.Ask (src/JustAnotherGitGui/Views/MainWindow.axaml.cs:341), MainWindow.CloneInto (src/JustAnotherGitGui/Views/RepositoryActions.cs:15), MainViewModel.Run (src/JustAnotherGitGui/ViewModels/MainViewModel.cs:238)
-- Called-by: Welcome (src/JustAnotherGitGui/Views/MainWindow.axaml:290), MainWindow.Shortcut (src/JustAnotherGitGui/Views/MainWindow.axaml.cs:153)
+- Calls: MainWindow.Ask (src/JustAnotherGitGui/Views/MainWindow.axaml.cs:375), MainWindow.CloneInto (src/JustAnotherGitGui/Views/RepositoryActions.cs:15), MainViewModel.Run (src/JustAnotherGitGui/ViewModels/MainViewModel.cs:286)
+- Called-by: Welcome (src/JustAnotherGitGui/Views/MainWindow.axaml:290), MainWindow.Shortcut (src/JustAnotherGitGui/Views/MainWindow.axaml.cs:154)
 
 #### method MainWindow.CloneInto
 - Location: src/JustAnotherGitGui/Views/RepositoryActions.cs:15
@@ -1884,87 +2227,97 @@
 - Anchor: private async Task CloneInto(string url, CancellationToken token)
 - Summary: Confirms the parent and new directory before cloning and opening a repository.
 - Tags: clone, destination, github, klona, mapp
-- Calls: MainViewModel.Open (src/JustAnotherGitGui/ViewModels/MainViewModel.cs:347)
-- Called-by: MainWindow.Clone (src/JustAnotherGitGui/Views/RepositoryActions.cs:9), MainWindow.GitHubMenu (src/JustAnotherGitGui/Views/GitHubActions.cs:55), WindowTests.WelcomeClonesALocalRepositoryUsingTheKeyboard (tests/JustAnotherGitGui.Tests/WelcomeTests.cs:95)
+- Calls: MainViewModel.Open (src/JustAnotherGitGui/ViewModels/MainViewModel.cs:424)
+- Called-by: MainWindow.Clone (src/JustAnotherGitGui/Views/RepositoryActions.cs:9), MainWindow.GitHubMenu (src/JustAnotherGitGui/Views/GitHubActions.cs:58), WindowTests.WelcomeClonesALocalRepositoryUsingTheKeyboard (tests/JustAnotherGitGui.Tests/WelcomeTests.cs:95)
 
 #### method MainWindow.Auth
-- Location: src/JustAnotherGitGui/Views/RepositoryActions.cs:28
+- Location: src/JustAnotherGitGui/Views/RepositoryActions.cs:30
 - Namespace: JustAnotherGitGui.Views
-- Anchor: private async Task<string?> Auth(Repository repo) =>
+- Anchor: private Task<string?> Auth(Repository repo, bool push = false) => GitHub.GitToken(repo, VM.GitHubAccount, push);
+- Summary: Selects GitHub credentials separately for fetch and push operations.
+- Tags: pushurl, inloggning, konto
+- Calls: GitHub.GitToken (src/JustAnotherGitGui/Services/GitHub.cs:38)
+- Called-by: MainWindow.Pull (src/JustAnotherGitGui/Views/RepositoryActions.cs:33)
 
 #### method MainWindow.Fetch
-- Location: src/JustAnotherGitGui/Views/RepositoryActions.cs:30
+- Location: src/JustAnotherGitGui/Views/RepositoryActions.cs:31
 - Namespace: JustAnotherGitGui.Views
 - Anchor: private async void Fetch(object? sender, RoutedEventArgs e) => await VM.Use("Fetch", async repo => await repo.Fetch(await Auth(repo)));
 
 #### method MainWindow.Push
-- Location: src/JustAnotherGitGui/Views/RepositoryActions.cs:31
-- Namespace: JustAnotherGitGui.Views
-- Anchor: private async void Push(object? sender, RoutedEventArgs e) => await VM.Use("Push", async repo => await repo.Push(await Auth(repo), VM.Branch));
-- Summary: Passes the displayed branch to Git to guard against checkout changes before a push.
-- Tags: push, origin, upstream
-- Calls: Repository.Push (src/JustAnotherGitGui/Services/Branches.cs:145)
-
-#### method MainWindow.Pull
 - Location: src/JustAnotherGitGui/Views/RepositoryActions.cs:32
 - Namespace: JustAnotherGitGui.Views
-- Anchor: private async void Pull(object? sender, RoutedEventArgs e) => await VM.Use("Pull", async repo => await repo.Pull(await Auth(repo)));
+- Anchor: private async void Push(object? sender, RoutedEventArgs e) => await VM.Use("Push", async repo => await repo.Push(await Auth(repo, push: true), VM.Branch));
+- Summary: Passes the displayed branch to Git to guard against checkout changes before a push.
+- Tags: push, origin, upstream
+- Calls: Repository.Push (src/JustAnotherGitGui/Services/Branches.cs:166)
+
+#### method MainWindow.Pull
+- Location: src/JustAnotherGitGui/Views/RepositoryActions.cs:33
+- Namespace: JustAnotherGitGui.Views
+- Anchor: private async void Pull(object? sender, RoutedEventArgs e) => await VM.Use("Pull", async repo =>
+- Summary: Captures the displayed branch and HEAD before looking up credentials.
+- Tags: hämta, grenbyte, inaktuell
+- Calls: MainWindow.Auth (src/JustAnotherGitGui/Views/RepositoryActions.cs:30), Repository.Pull (src/JustAnotherGitGui/Services/Branches.cs:160)
 
 #### method MainWindow.ResetRemote
-- Location: src/JustAnotherGitGui/Views/RepositoryActions.cs:34
+- Location: src/JustAnotherGitGui/Views/RepositoryActions.cs:39
 - Namespace: JustAnotherGitGui.Views
 - Anchor: private async void ResetRemote(object? sender, RoutedEventArgs e) => await VM.Use("Reset", async repo =>
 
 #### method MainWindow.Worktrees
-- Location: src/JustAnotherGitGui/Views/RepositoryActions.cs:47
+- Location: src/JustAnotherGitGui/Views/RepositoryActions.cs:52
 - Namespace: JustAnotherGitGui.Views
-- Anchor: private async void Worktrees(object? sender, RoutedEventArgs e) => await VM.Run("Worktrees", async ct =>
+- Anchor: private async void Worktrees(object? sender, RoutedEventArgs e) =>
+- Summary: Opens the worktree and agent dialogs from the secondary repository menu.
+- Tags: worktree, agent, more actions
+- Calls: MainWindow.ManageWorktrees (src/JustAnotherGitGui/Views/WorktreeDialogs.cs:14)
 
 ## src/JustAnotherGitGui/Views/ToolbarMenus.cs
 
 ### class RepositoryOption
-- Location: src/JustAnotherGitGui/Views/ToolbarMenus.cs:9
+- Location: src/JustAnotherGitGui/Views/ToolbarMenus.cs:10
 - Namespace: JustAnotherGitGui.Views
 - Anchor: public sealed record RepositoryOption(Tab Tab, bool Current);
 - Summary: Identifies an open checkout and marks the active row in the repository picker.
 - Tags: repo, sökväg
 
 ### class MainWindow
-- Location: src/JustAnotherGitGui/Views/ToolbarMenus.cs:11
+- Location: src/JustAnotherGitGui/Views/ToolbarMenus.cs:12
 - Namespace: JustAnotherGitGui.Views
 - Anchor: public partial class MainWindow
 - Summary: Filters open repositories and presents tag and remote forms in anchored toolbar flyouts.
 - Tags: repository picker, repoväljare, trepunktsmeny, taggar, origin
 
 #### method MainWindow.RepositoriesOpened
-- Location: src/JustAnotherGitGui/Views/ToolbarMenus.cs:13
+- Location: src/JustAnotherGitGui/Views/ToolbarMenus.cs:14
 - Namespace: JustAnotherGitGui.Views
 - Anchor: private void RepositoriesOpened(object? sender, EventArgs e)
 
 #### method MainWindow.FilterRepositories
-- Location: src/JustAnotherGitGui/Views/ToolbarMenus.cs:20
+- Location: src/JustAnotherGitGui/Views/ToolbarMenus.cs:21
 - Namespace: JustAnotherGitGui.Views
 - Anchor: private void FilterRepositories(object? sender, TextChangedEventArgs e) => UpdateRepositories();
 
 #### method MainWindow.UpdateRepositories
-- Location: src/JustAnotherGitGui/Views/ToolbarMenus.cs:22
+- Location: src/JustAnotherGitGui/Views/ToolbarMenus.cs:23
 - Namespace: JustAnotherGitGui.Views
 - Anchor: private void UpdateRepositories()
 
 #### method MainWindow.RepositoryKeyDown
-- Location: src/JustAnotherGitGui/Views/ToolbarMenus.cs:33
+- Location: src/JustAnotherGitGui/Views/ToolbarMenus.cs:34
 - Namespace: JustAnotherGitGui.Views
 - Anchor: private void RepositoryKeyDown(object? sender, KeyEventArgs e)
 
 #### method MainWindow.ChooseRepo
-- Location: src/JustAnotherGitGui/Views/ToolbarMenus.cs:47
+- Location: src/JustAnotherGitGui/Views/ToolbarMenus.cs:48
 - Namespace: JustAnotherGitGui.Views
 - Anchor: private void ChooseRepo(object? sender, RoutedEventArgs e)
 - Tags: repo
 - Calls: MainWindow.PickRepository
 
 #### method MainWindow.PickRepository
-- Location: src/JustAnotherGitGui/Views/ToolbarMenus.cs:52
+- Location: src/JustAnotherGitGui/Views/ToolbarMenus.cs:53
 - Namespace: JustAnotherGitGui.Views
 - Anchor: private async void PickRepository(RepositoryOption option)
 - Summary: Dismisses the picker before switching tabs.
@@ -1972,58 +2325,66 @@
 - Calls: MainViewModel.SwitchTo
 
 ### enum ToolbarAction
-- Location: src/JustAnotherGitGui/Views/ToolbarMenus.cs:58
+- Location: src/JustAnotherGitGui/Views/ToolbarMenus.cs:59
 - Namespace: JustAnotherGitGui.Views
 - Anchor: private enum ToolbarAction { Tag, Origin }
 
 #### method MainWindow.TagRelease
-- Location: src/JustAnotherGitGui/Views/ToolbarMenus.cs:61
+- Location: src/JustAnotherGitGui/Views/ToolbarMenus.cs:64
 - Namespace: JustAnotherGitGui.Views
-- Anchor: private void TagRelease(object? sender, RoutedEventArgs e)
-- Tags: release, tagg
-- Calls: MainWindow.ShowAction
+- Anchor: private async void TagRelease(object? sender, RoutedEventArgs e)
+- Summary: Captures the tab and branch tip when the tag form opens and loads a version suggestion asynchronously.
+- Tags: release, tagg, semver, taggförslag, git tag, grenväxling
+- Calls: MainWindow.ShowAction, Repository.SuggestVersion (src/JustAnotherGitGui/Services/Branches.cs:194)
 
 #### method MainWindow.AddOrigin
-- Location: src/JustAnotherGitGui/Views/ToolbarMenus.cs:70
+- Location: src/JustAnotherGitGui/Views/ToolbarMenus.cs:99
 - Namespace: JustAnotherGitGui.Views
 - Anchor: private void AddOrigin(object? sender, RoutedEventArgs e)
 - Tags: remote
 - Calls: MainWindow.ShowAction
 
 #### method MainWindow.ShowAction
-- Location: src/JustAnotherGitGui/Views/ToolbarMenus.cs:77
+- Location: src/JustAnotherGitGui/Views/ToolbarMenus.cs:106
 - Namespace: JustAnotherGitGui.Views
 - Anchor: private void ShowAction(ToolbarAction selected, string title, string placeholder, string hint, bool available)
 
 #### method MainWindow.ValidateAction
-- Location: src/JustAnotherGitGui/Views/ToolbarMenus.cs:93
+- Location: src/JustAnotherGitGui/Views/ToolbarMenus.cs:122
 - Namespace: JustAnotherGitGui.Views
 - Anchor: private void ValidateAction(object? sender, TextChangedEventArgs e)
 - Tags: version
 - Calls: Repository.IsVersion
 
 #### method MainWindow.MoreKeyDown
-- Location: src/JustAnotherGitGui/Views/ToolbarMenus.cs:100
+- Location: src/JustAnotherGitGui/Views/ToolbarMenus.cs:129
 - Namespace: JustAnotherGitGui.Views
 - Anchor: private void MoreKeyDown(object? sender, KeyEventArgs e)
 
 #### method MainWindow.BackToActions
-- Location: src/JustAnotherGitGui/Views/ToolbarMenus.cs:107
+- Location: src/JustAnotherGitGui/Views/ToolbarMenus.cs:136
 - Namespace: JustAnotherGitGui.Views
 - Anchor: private void BackToActions(object? sender, RoutedEventArgs e)
 
 #### method MainWindow.MoreClosed
-- Location: src/JustAnotherGitGui/Views/ToolbarMenus.cs:113
+- Location: src/JustAnotherGitGui/Views/ToolbarMenus.cs:142
 - Namespace: JustAnotherGitGui.Views
 - Anchor: private void MoreClosed(object? sender, EventArgs e)
 
 #### method MainWindow.RunAction
-- Location: src/JustAnotherGitGui/Views/ToolbarMenus.cs:120
+- Location: src/JustAnotherGitGui/Views/ToolbarMenus.cs:152
 - Namespace: JustAnotherGitGui.Views
 - Anchor: private async void RunAction(object? sender, RoutedEventArgs e)
-- Summary: Applies a confirmed release tag or adds origin through the active repository.
-- Tags: tagg, origin
-- Calls: MainViewModel.Use, Repository.Tag, Repository.AddOrigin, MainWindow.Auth
+- Summary: Checks the selected tab and offers confirmation before retrying a local tag for the same commit.
+- Tags: tagg, origin, återförsök
+- Calls: MainViewModel.Use, Repository.Tag, Repository.AddOrigin, MainWindow.Auth, Repository.Tag (src/JustAnotherGitGui/Services/Branches.cs:237), Repository.AddOrigin (src/JustAnotherGitGui/Services/Branches.cs:145)
+
+#### method MainWindow.UseSuggestedVersion
+- Location: src/JustAnotherGitGui/Views/ToolbarMenus.cs:92
+- Namespace: JustAnotherGitGui.Views
+- Anchor: private void UseSuggestedVersion(object? sender, RoutedEventArgs e)
+- Summary: Fills the proposed version on demand and leaves creation to the separate confirmation action.
+- Tags: semver, taggförslag
 
 ## src/JustAnotherGitGui/Views/DemoHistory.axaml.cs
 
@@ -2040,6 +2401,8 @@
 - Location: src/JustAnotherGitGui/Views/HistoryView.axaml.cs:12
 - Namespace: JustAnotherGitGui.Views
 - Anchor: public HistoryView()
+- Summary: Connects the selected historical file to the shared diff renderer and commit selection.
+- Calls: PatchVisuals.RenderRow (src/JustAnotherGitGui/Views/PatchVisuals.cs:31)
 
 ### class CommitGraph
 - Location: src/JustAnotherGitGui/Views/HistoryView.axaml.cs:51
@@ -2096,27 +2459,28 @@
 - Location: src/JustAnotherGitGui/Services/History.cs:7
 - Namespace: JustAnotherGitGui.Services
 - Anchor: Task<GraphCommit[]> History(int skip, int count);
+- Called-by: HistoryViewModel.Load (src/JustAnotherGitGui/ViewModels/HistoryViewModel.cs:63)
 
 #### method IHistorySource.CommitFiles
-- Location: src/JustAnotherGitGui/Services/History.cs:8
+- Location: src/JustAnotherGitGui/Services/History.cs:9
 - Namespace: JustAnotherGitGui.Services
 - Anchor: Task<Change[]> CommitFiles(string id);
 
 #### method IHistorySource.ShowCommit
-- Location: src/JustAnotherGitGui/Services/History.cs:9
+- Location: src/JustAnotherGitGui/Services/History.cs:10
 - Namespace: JustAnotherGitGui.Services
 - Anchor: Task<string> ShowCommit(string id, string file, bool preview = false);
-- Called-by: HistoryViewModel.LoadPatch (src/JustAnotherGitGui/ViewModels/HistoryViewModel.cs:155)
+- Called-by: HistoryViewModel.LoadPatch (src/JustAnotherGitGui/ViewModels/HistoryViewModel.cs:171)
 
 ### class Repository
-- Location: src/JustAnotherGitGui/Services/History.cs:12
+- Location: src/JustAnotherGitGui/Services/History.cs:13
 - Namespace: JustAnotherGitGui.Services
 - Anchor: public sealed partial class Repository : IHistorySource
 - Summary: Reads topological log pages and first-parent diffs from local Git.
 - Tags: history, historik, graf
 
 #### method Repository.History
-- Location: src/JustAnotherGitGui/Services/History.cs:14
+- Location: src/JustAnotherGitGui/Services/History.cs:23
 - Namespace: JustAnotherGitGui.Services
 - Anchor: public async Task<GraphCommit[]> History(int skip = 0, int count = 100)
 - Summary: Reads NUL-delimited commits across refs with full hash, parents and decorations.
@@ -2124,12 +2488,12 @@
 - Calls: GitCli.Run, Repository.ParseRef
 
 #### method Repository.ParseRef
-- Location: src/JustAnotherGitGui/Services/History.cs:34
+- Location: src/JustAnotherGitGui/Services/History.cs:43
 - Namespace: JustAnotherGitGui.Services
 - Anchor: private static HistoryRef ParseRef(string value)
 
 #### method Repository.CommitFiles
-- Location: src/JustAnotherGitGui/Services/History.cs:46
+- Location: src/JustAnotherGitGui/Services/History.cs:55
 - Namespace: JustAnotherGitGui.Services
 - Anchor: public async Task<Change[]> CommitFiles(string id)
 - Summary: Lists literal paths and statuses changed by a commit compared with its first parent.
@@ -2137,12 +2501,25 @@
 - Calls: GitCli.Run
 
 #### method Repository.ShowCommit
-- Location: src/JustAnotherGitGui/Services/History.cs:62
+- Location: src/JustAnotherGitGui/Services/History.cs:71
 - Namespace: JustAnotherGitGui.Services
 - Anchor: public Task<string> ShowCommit(string id, string file, bool preview = false) =>
-- Summary: Reads the full or preview patch for a single literal path in a historical commit.
-- Tags: diff, historik, history, commit
-- Calls: GitCli.Run, GitCli.Execute (src/JustAnotherGitGui/Services/GitCli.cs:14), PatchRow.ReadPreview (src/JustAnotherGitGui/Models/Patch.cs:10), Repository.ReadPatch (src/JustAnotherGitGui/Services/Repository.cs:69)
+- Summary: Shows the chosen historical path without pulling in children of a replacement directory.
+- Tags: diff, historik, history, commit, filhistorik, undermapp
+- Calls: GitCli.Run, GitCli.Execute (src/JustAnotherGitGui/Services/GitCli.cs:25), PatchRow.ReadPreview (src/JustAnotherGitGui/Models/Patch.cs:10), Repository.ReadPatch (src/JustAnotherGitGui/Services/Repository.cs:106), Repository.TrackedPatch (src/JustAnotherGitGui/Services/Repository.cs:102)
+
+#### method IHistorySource.IsInHistory
+- Location: src/JustAnotherGitGui/Services/History.cs:8
+- Namespace: JustAnotherGitGui.Services
+- Anchor: Task<bool> IsInHistory(string id);
+- Called-by: HistoryViewModel.Load (src/JustAnotherGitGui/ViewModels/HistoryViewModel.cs:63)
+
+#### method Repository.IsInHistory
+- Location: src/JustAnotherGitGui/Services/History.cs:15
+- Namespace: JustAnotherGitGui.Services
+- Anchor: public async Task<bool> IsInHistory(string id)
+- Summary: Checks if a target commit is reachable from log --all before loading further graph pages.
+- Tags: amend, försvunnen commit, historik
 
 ## src/JustAnotherGitGui/ViewModels/DemoHistorySource.cs
 
@@ -2154,19 +2531,24 @@
 - Tags: demo, historik
 
 #### method DemoHistorySource.History
-- Location: src/JustAnotherGitGui/ViewModels/DemoHistorySource.cs:8
+- Location: src/JustAnotherGitGui/ViewModels/DemoHistorySource.cs:10
 - Namespace: JustAnotherGitGui.ViewModels
 - Anchor: public Task<GraphCommit[]> History(int skip, int count) =>
 
 #### method DemoHistorySource.CommitFiles
-- Location: src/JustAnotherGitGui/ViewModels/DemoHistorySource.cs:28
+- Location: src/JustAnotherGitGui/ViewModels/DemoHistorySource.cs:30
 - Namespace: JustAnotherGitGui.ViewModels
 - Anchor: public Task<Change[]> CommitFiles(string id) =>
 
 #### method DemoHistorySource.ShowCommit
-- Location: src/JustAnotherGitGui/ViewModels/DemoHistorySource.cs:31
+- Location: src/JustAnotherGitGui/ViewModels/DemoHistorySource.cs:33
 - Namespace: JustAnotherGitGui.ViewModels
 - Anchor: public Task<string> ShowCommit(string id, string file, bool preview = false) =>
+
+#### method DemoHistorySource.IsInHistory
+- Location: src/JustAnotherGitGui/ViewModels/DemoHistorySource.cs:8
+- Namespace: JustAnotherGitGui.ViewModels
+- Anchor: public Task<bool> IsInHistory(string id) => Task.FromResult(history.Any(commit => commit.Id == id));
 
 ## src/JustAnotherGitGui/ViewModels/HistoryViewModel.cs
 
@@ -2178,70 +2560,71 @@
 - Tags: graf, historik, diff, file tree, trädvy, ändrade filer
 
 #### method HistoryViewModel.Show
-- Location: src/JustAnotherGitGui/ViewModels/HistoryViewModel.cs:34
+- Location: src/JustAnotherGitGui/ViewModels/HistoryViewModel.cs:35
 - Namespace: JustAnotherGitGui.ViewModels
 - Anchor: public void Show(Func<CancellationToken, IHistorySource> createSource, string? hash = null)
 
 #### method HistoryViewModel.Close
-- Location: src/JustAnotherGitGui/ViewModels/HistoryViewModel.cs:41
+- Location: src/JustAnotherGitGui/ViewModels/HistoryViewModel.cs:42
 - Namespace: JustAnotherGitGui.ViewModels
 - Anchor: public void Close()
+- Called-by: MainViewModel.Close (src/JustAnotherGitGui/ViewModels/MainViewModel.cs:493)
 
 #### method HistoryViewModel.Refresh
-- Location: src/JustAnotherGitGui/ViewModels/HistoryViewModel.cs:54
+- Location: src/JustAnotherGitGui/ViewModels/HistoryViewModel.cs:56
 - Namespace: JustAnotherGitGui.ViewModels
 - Anchor: public void Refresh()
 
 #### method HistoryViewModel.More
-- Location: src/JustAnotherGitGui/ViewModels/HistoryViewModel.cs:59
+- Location: src/JustAnotherGitGui/ViewModels/HistoryViewModel.cs:61
 - Namespace: JustAnotherGitGui.ViewModels
 - Anchor: [RelayCommand] public Task More() => Load(true, null);
 
 #### method HistoryViewModel.Load
-- Location: src/JustAnotherGitGui/ViewModels/HistoryViewModel.cs:61
+- Location: src/JustAnotherGitGui/ViewModels/HistoryViewModel.cs:63
 - Namespace: JustAnotherGitGui.ViewModels
-- Anchor: private async Task Load(bool append, string? target, bool findCommit = false)
-- Summary: Checks overlapping page boundaries and locates commits selected in Recent commits.
-- Tags: historik, paginering
-- Calls: IHistorySource.History, HistoryGraph.Add
+- Anchor: private async Task Load(bool append, string? target)
+- Summary: Checks overlapping history pages and retains the selected commit across page boundaries, with a clear message if it disappeared.
+- Tags: historik, paginering, history, pagination, commit, amend, markering
+- Calls: IHistorySource.History, HistoryGraph.Add, IHistorySource.History (src/JustAnotherGitGui/Services/History.cs:7), IHistorySource.IsInHistory (src/JustAnotherGitGui/Services/History.cs:8)
 
 #### method HistoryViewModel.OnSelectedCommitChanged
-- Location: src/JustAnotherGitGui/ViewModels/HistoryViewModel.cs:113
+- Location: src/JustAnotherGitGui/ViewModels/HistoryViewModel.cs:128
 - Namespace: JustAnotherGitGui.ViewModels
 - Anchor: partial void OnSelectedCommitChanged(GraphRow? value)
 
 #### method HistoryViewModel.LoadFiles
-- Location: src/JustAnotherGitGui/ViewModels/HistoryViewModel.cs:127
+- Location: src/JustAnotherGitGui/ViewModels/HistoryViewModel.cs:143
 - Namespace: JustAnotherGitGui.ViewModels
 - Anchor: private async Task LoadFiles(string hash, string? path)
 - Tags: filval
 - Calls: IHistorySource.CommitFiles
 
 #### method HistoryViewModel.OnSelectedFileChanged
-- Location: src/JustAnotherGitGui/ViewModels/HistoryViewModel.cs:145
+- Location: src/JustAnotherGitGui/ViewModels/HistoryViewModel.cs:161
 - Namespace: JustAnotherGitGui.ViewModels
 - Anchor: partial void OnSelectedFileChanged(Change? value)
 
 #### method HistoryViewModel.LoadPatch
-- Location: src/JustAnotherGitGui/ViewModels/HistoryViewModel.cs:155
+- Location: src/JustAnotherGitGui/ViewModels/HistoryViewModel.cs:171
 - Namespace: JustAnotherGitGui.ViewModels
 - Anchor: private async Task LoadPatch(string hash, string path)
 - Summary: Reads a limited patch for the selected historical file with cancellation.
 - Tags: diff, historik, förhandsvisning
-- Calls: IHistorySource.ShowCommit, HistoryViewModel.Render, IHistorySource.ShowCommit (src/JustAnotherGitGui/Services/History.cs:9)
+- Calls: IHistorySource.ShowCommit, HistoryViewModel.Render, IHistorySource.ShowCommit (src/JustAnotherGitGui/Services/History.cs:10)
 
 #### method HistoryViewModel.ToggleMode
-- Location: src/JustAnotherGitGui/ViewModels/HistoryViewModel.cs:172
+- Location: src/JustAnotherGitGui/ViewModels/HistoryViewModel.cs:188
 - Namespace: JustAnotherGitGui.ViewModels
 - Anchor: [RelayCommand] private void ToggleMode() => Split = !Split;
 
 #### method HistoryViewModel.OnSplitChanged
-- Location: src/JustAnotherGitGui/ViewModels/HistoryViewModel.cs:173
+- Location: src/JustAnotherGitGui/ViewModels/HistoryViewModel.cs:189
 - Namespace: JustAnotherGitGui.ViewModels
 - Anchor: partial void OnSplitChanged(bool value) { if (patch.Length > 0) Render(); }
 
 #### method HistoryViewModel.Render
-- Location: src/JustAnotherGitGui/ViewModels/HistoryViewModel.cs:175
+- Location: src/JustAnotherGitGui/ViewModels/HistoryViewModel.cs:191
 - Namespace: JustAnotherGitGui.ViewModels
 - Anchor: private void Render()
 - Tags: diff
@@ -2311,19 +2694,26 @@
 - Tags: graf, historik, tests
 
 #### method HistoryTests.MergeListsRefsAndComparesWithFirstParent
-- Location: tests/JustAnotherGitGui.Tests/HistoryTests.cs:11
+- Location: tests/JustAnotherGitGui.Tests/HistoryTests.cs:39
 - Namespace: JustAnotherGitGui.Tests
 - Anchor: public async Task MergeListsRefsAndComparesWithFirstParent()
 
 #### method HistoryTests.GraphPagesKeepTracksAndRejectMovingBoundaries
-- Location: tests/JustAnotherGitGui.Tests/HistoryTests.cs:71
+- Location: tests/JustAnotherGitGui.Tests/HistoryTests.cs:99
 - Namespace: JustAnotherGitGui.Tests
 - Anchor: public async Task GraphPagesKeepTracksAndRejectMovingBoundaries()
 
 #### method HistoryTests.WaitUntil
-- Location: tests/JustAnotherGitGui.Tests/HistoryTests.cs:104
+- Location: tests/JustAnotherGitGui.Tests/HistoryTests.cs:132
 - Namespace: JustAnotherGitGui.Tests
 - Anchor: internal static async Task WaitUntil(Func<bool> ready)
+
+#### method HistoryTests.MissingSelectionAfterAmendKeepsLongHistoryPaged
+- Location: tests/JustAnotherGitGui.Tests/HistoryTests.cs:11
+- Namespace: JustAnotherGitGui.Tests
+- Anchor: public async Task MissingSelectionAfterAmendKeepsLongHistoryPaged()
+- Summary: Verifies that a replaced tip does not load every page and that selecting an older reachable commit still works.
+- Tags: amend, paginering, historik
 
 ## src/JustAnotherGitGui/Models/Preferences.cs
 
@@ -2331,25 +2721,42 @@
 - Location: src/JustAnotherGitGui/Models/Preferences.cs:5
 - Namespace: JustAnotherGitGui.Models
 - Anchor: public sealed record Preferences
-- Summary: Stores file view mode, refresh, commit warnings and message rules.
-- Tags: focus, settings, preferences, warn, main, master, commit, varning, inställningar, file tree, trädvy, ändrade filer
+- Summary: Controls tree view, commit validation, refresh, main branch warnings and optional failure retention.
+- Tags: focus, settings, preferences, warn, main, master, commit, varning, inställningar, file tree, trädvy, ändrade filer, fellogg
 
 ### class Session
-- Location: src/JustAnotherGitGui/Models/Preferences.cs:15
+- Location: src/JustAnotherGitGui/Models/Preferences.cs:17
 - Namespace: JustAnotherGitGui.Models
-- Anchor: public sealed record Session(string[] OpenRepos, string? ActiveRepo)
-- Summary: Reopens repositories and stores the opt-in flag for GitHub keyring restore without credentials.
-- Tags: restart, omstart, remember_github
+- Anchor: public sealed class Session
+- Summary: Restores active and open repositories with defaults for absent legacy fields and a token-free credential preference.
+- Tags: restart, omstart, remember_github, tabs, restore, återställning, flikar
 
 ### class WorktreeInfo
-- Location: src/JustAnotherGitGui/Models/Preferences.cs:21
+- Location: src/JustAnotherGitGui/Models/Preferences.cs:25
 - Namespace: JustAnotherGitGui.Models
-- Anchor: public sealed class WorktreeInfo
+- Anchor: public sealed record WorktreeInfo
+- Summary: Keeps a checkout's task, agent, notes, base commit, start time and review and test states.
+- Tags: worktrees, agent, metadata, uppgift
 
 ### class Metadata
-- Location: src/JustAnotherGitGui/Models/Preferences.cs:32
+- Location: src/JustAnotherGitGui/Models/Preferences.cs:59
 - Namespace: JustAnotherGitGui.Models
 - Anchor: public sealed class Metadata
+- Summary: Stores task and review records by primary repository and checkout.
+- Tags: worktree, metadata, arbetskopia
+
+#### method WorktreeInfo.Limit
+- Location: src/JustAnotherGitGui/Models/Preferences.cs:39
+- Namespace: JustAnotherGitGui.Models
+- Anchor: private static string Limit(string text, int bytes)
+
+#### method WorktreeInfo.Normalized
+- Location: src/JustAnotherGitGui/Models/Preferences.cs:51
+- Namespace: JustAnotherGitGui.Models
+- Anchor: public WorktreeInfo Normalized() => this with
+- Summary: Preserves complete characters within the legacy UTF-8 byte limits and applies defaults to unknown states.
+- Tags: legacy, utf8, review, test, anteckningar
+- Called-by: Storage.SaveInfo (src/JustAnotherGitGui/Services/Storage.cs:92)
 
 ## src/JustAnotherGitGui/Services/Storage.cs
 
@@ -2361,29 +2768,41 @@
 - Tags: settings, migration
 
 #### method Storage.Default
-- Location: src/JustAnotherGitGui/Services/Storage.cs:16
+- Location: src/JustAnotherGitGui/Services/Storage.cs:18
 - Namespace: JustAnotherGitGui.Services
 - Anchor: public static Storage Default()
+- Called-by: App.OnFrameworkInitializationCompleted (src/JustAnotherGitGui/Program.cs:52)
 
 #### method Storage.Read
-- Location: src/JustAnotherGitGui/Services/Storage.cs:25
+- Location: src/JustAnotherGitGui/Services/Storage.cs:27
 - Namespace: JustAnotherGitGui.Services
 - Anchor: public T Read<T>(string name, T fallback)
+- Summary: Imports legacy files only when the .NET copy is absent and rejects malformed collections or rulesets.
+- Tags: json, settings, migration, inställningar
 
 #### method Storage.Write
-- Location: src/JustAnotherGitGui/Services/Storage.cs:51
+- Location: src/JustAnotherGitGui/Services/Storage.cs:60
 - Namespace: JustAnotherGitGui.Services
 - Anchor: public void Write<T>(string name, T value)
+- Summary: Replaces an individual .NET configuration file via a temporary sibling and preserves the original Rust files.
+- Tags: migration, save, spara
+- Called-by: MainViewModel.Save (src/JustAnotherGitGui/ViewModels/MainViewModel.cs:500), MainViewModel.Configure (src/JustAnotherGitGui/ViewModels/MainViewModel.cs:554)
 
 #### method Storage.Info
-- Location: src/JustAnotherGitGui/Services/Storage.cs:64
+- Location: src/JustAnotherGitGui/Services/Storage.cs:90
 - Namespace: JustAnotherGitGui.Services
-- Anchor: public WorktreeInfo Info(string root, string key) =>
+- Anchor: public WorktreeInfo Info(string root, string key) => WorktreeEntries(root).GetValueOrDefault(key)?.Normalized() ?? new();
+- Summary: Reads one checkout's normalized task record or an empty record.
+- Tags: worktree, metadata
 
 #### method Storage.SaveInfo
-- Location: src/JustAnotherGitGui/Services/Storage.cs:67
+- Location: src/JustAnotherGitGui/Services/Storage.cs:92
 - Namespace: JustAnotherGitGui.Services
-- Anchor: public void SaveInfo(string root, string key, WorktreeInfo? info)
+- Anchor: public void SaveInfo(string root, string key, WorktreeInfo? info, WorktreeInfo? expected = null)
+- Summary: Serializes metadata read, stale edit check and atomic replacement across processes using a per-user mutex.
+- Tags: worktree, metadata, agent, spara, samtidiga skrivningar, mutex
+- Calls: WorktreeInfo.Normalized (src/JustAnotherGitGui/Models/Preferences.cs:51)
+- Called-by: MainWindow.EditWorktree (src/JustAnotherGitGui/Views/WorktreeDialogs.cs:143), Repository.SaveCheckoutMetadata (src/JustAnotherGitGui/Services/Worktrees.cs:254), Repository.SaveWorktreeInfo (src/JustAnotherGitGui/Services/Worktrees.cs:188)
 
 ### class StorageJson
 - Location: src/JustAnotherGitGui/Services/Storage.cs:12
@@ -2391,6 +2810,30 @@
 - Anchor: internal partial class StorageJson : JsonSerializerContext;
 - Summary: Generates JSON metadata for settings, session and worktree data with the original snake case names.
 - Tags: native aot, inställningar, session
+
+#### method Storage.MetadataKey
+- Location: src/JustAnotherGitGui/Services/Storage.cs:76
+- Namespace: JustAnotherGitGui.Services
+- Anchor: private static string MetadataKey(Metadata data, string root)
+- Summary: Resolves the legacy Windows drive and UNC path prefixes in repository metadata keys.
+- Tags: Windows, UNC, worktrees
+
+#### method Storage.WorktreeEntries
+- Location: src/JustAnotherGitGui/Services/Storage.cs:84
+- Namespace: JustAnotherGitGui.Services
+- Anchor: internal Dictionary<string, WorktreeInfo> WorktreeEntries(string root)
+- Summary: Loads the main and linked checkout entries for one repository.
+- Tags: worktrees, metadata
+- Called-by: Repository.Worktrees (src/JustAnotherGitGui/Services/Worktrees.cs:55)
+
+#### method Storage.Failures
+- Location: src/JustAnotherGitGui/Services/Storage.cs:16
+- Namespace: JustAnotherGitGui.Services
+- Anchor: public FailureLog Failures(string repository) => new(Path.Combine(folder, "dotnet", "failures"), repository);
+- Summary: Finds the separate failure history for the selected repository.
+- Tags: logg, historik
+- Calls: FailureLog.FailureLog (src/JustAnotherGitGui/Services/FailureLog.cs:14)
+- Called-by: MainViewModel.Run (src/JustAnotherGitGui/ViewModels/MainViewModel.cs:286), MainWindow.Activity (src/JustAnotherGitGui/Views/MainWindow.axaml.cs:345)
 
 ## src/JustAnotherGitGui/Views/GitHubActions.cs
 
@@ -2410,38 +2853,41 @@
 - Location: src/JustAnotherGitGui/Views/GitHubActions.cs:15
 - Namespace: JustAnotherGitGui.Views
 - Anchor: private async void PullRequest(object? sender, RoutedEventArgs e) => await VM.Run("Pull request", async ct =>
+- Summary: Uses the verified local branch and rejects a detached HEAD before contacting GitHub.
+- Tags: gren, compare, pr
+- Calls: Repository.CheckHead (src/JustAnotherGitGui/Services/Branches.cs:14), GitHub.PullRequest (src/JustAnotherGitGui/Services/GitHub.cs:179), Tab.CheckedRepository (src/JustAnotherGitGui/ViewModels/MainViewModel.cs:17)
 
 #### method MainWindow.GitHubMenu
-- Location: src/JustAnotherGitGui/Views/GitHubActions.cs:55
+- Location: src/JustAnotherGitGui/Views/GitHubActions.cs:58
 - Namespace: JustAnotherGitGui.Views
 - Anchor: private async void GitHubMenu(object? sender, RoutedEventArgs e) => await VM.Run("GitHub", async ct =>
 - Summary: Offers device or saved sign-in, session persistence, cloning, publishing and sign-out.
 - Tags: GitHub, account, menu, startsida, clone, logga in, dialog, inloggning, remember sign-in, utloggning
-- Calls: MainWindow.CloneInto (src/JustAnotherGitGui/Views/RepositoryActions.cs:15), MainViewModel.Run (src/JustAnotherGitGui/ViewModels/MainViewModel.cs:238), MainWindow.Choose (src/JustAnotherGitGui/Views/MainWindow.axaml.cs:354), MainWindow.GitHubChoices (src/JustAnotherGitGui/Views/GitHubActions.cs:36), MainWindow.DeviceSignIn (src/JustAnotherGitGui/Views/GitHubActions.cs:21), MainViewModel.LoadSignIn (src/JustAnotherGitGui/ViewModels/MainViewModel.cs:402), MainViewModel.SignIn (src/JustAnotherGitGui/ViewModels/MainViewModel.cs:409), MainViewModel.SignOut (src/JustAnotherGitGui/ViewModels/MainViewModel.cs:426)
+- Calls: MainWindow.CloneInto (src/JustAnotherGitGui/Views/RepositoryActions.cs:15), MainViewModel.Run (src/JustAnotherGitGui/ViewModels/MainViewModel.cs:286), MainWindow.Choose (src/JustAnotherGitGui/Views/MainWindow.axaml.cs:388), MainWindow.GitHubChoices (src/JustAnotherGitGui/Views/GitHubActions.cs:39), MainWindow.DeviceSignIn (src/JustAnotherGitGui/Views/GitHubActions.cs:24), MainViewModel.LoadSignIn (src/JustAnotherGitGui/ViewModels/MainViewModel.cs:508), MainViewModel.SignIn (src/JustAnotherGitGui/ViewModels/MainViewModel.cs:515), MainViewModel.SignOut (src/JustAnotherGitGui/ViewModels/MainViewModel.cs:532)
 - Called-by: Welcome (src/JustAnotherGitGui/Views/MainWindow.axaml:290)
 
 #### method MainWindow.Publish
-- Location: src/JustAnotherGitGui/Views/GitHubActions.cs:93
+- Location: src/JustAnotherGitGui/Views/GitHubActions.cs:97
 - Namespace: JustAnotherGitGui.Views
 - Anchor: private async Task Publish(string folder, Account user, CancellationToken ct)
-- Summary: Adds the new GitHub URL as origin and publishes the local branch.
-- Tags: push, origin, upstream
-- Calls: Repository.Push (src/JustAnotherGitGui/Services/Branches.cs:145)
+- Summary: Confirms destination, visibility, history and files, then publishes the verified commit or reports cancellation.
+- Tags: publish folder, publicera, avbryt, origin, upstream, github
+- Calls: GitHub.PublishTarget (src/JustAnotherGitGui/Services/GitHub.cs:57), Repository.ReviewPublication (src/JustAnotherGitGui/Services/Publication.cs:10), Repository.CommitForPublication (src/JustAnotherGitGui/Services/Publication.cs:25), GitHub.Create (src/JustAnotherGitGui/Services/GitHub.cs:161), Repository.PublishBranch (src/JustAnotherGitGui/Services/Publication.cs:56), Repository.Locate (src/JustAnotherGitGui/Services/Repository.cs:13), Repository.CheckLocation (src/JustAnotherGitGui/Services/Repository.cs:24)
 
 #### method MainWindow.DeviceSignIn
-- Location: src/JustAnotherGitGui/Views/GitHubActions.cs:21
+- Location: src/JustAnotherGitGui/Views/GitHubActions.cs:24
 - Namespace: JustAnotherGitGui.Views
 - Anchor: private async Task<Account> DeviceSignIn(CancellationToken ct)
-- Called-by: MainWindow.GitHubMenu (src/JustAnotherGitGui/Views/GitHubActions.cs:55)
+- Called-by: MainWindow.GitHubMenu (src/JustAnotherGitGui/Views/GitHubActions.cs:58)
 
 #### method MainWindow.GitHubChoices
-- Location: src/JustAnotherGitGui/Views/GitHubActions.cs:36
+- Location: src/JustAnotherGitGui/Views/GitHubActions.cs:39
 - Namespace: JustAnotherGitGui.Views
 - Anchor: private async Task<string?> GitHubChoices(string title, string heading, params string[] actions)
 - Summary: Shows direct account actions with up and down keyboard navigation.
 - Tags: GitHub, dialog, piltangenter
-- Calls: MainWindow.ActionDialog (src/JustAnotherGitGui/Views/MainWindow.axaml.cs:379)
-- Called-by: MainWindow.GitHubMenu (src/JustAnotherGitGui/Views/GitHubActions.cs:55)
+- Calls: MainWindow.ActionDialog (src/JustAnotherGitGui/Views/MainWindow.axaml.cs:415)
+- Called-by: MainWindow.GitHubMenu (src/JustAnotherGitGui/Views/GitHubActions.cs:58)
 
 ## src/JustAnotherGitGui/Services/Conflict.cs
 
@@ -2451,60 +2897,62 @@
 - Anchor: public sealed record ConflictLine(string Text, ConflictSide Side)
 
 ### class Conflict
-- Location: src/JustAnotherGitGui/Services/Conflict.cs:101
+- Location: src/JustAnotherGitGui/Services/Conflict.cs:112
 - Namespace: JustAnotherGitGui.Services
 - Anchor: public sealed class Conflict
 - Summary: Parses Git conflicts and diff3 markers, preserves file formatting and checks the file and index before staging a resolution.
 - Tags: merge, conflict, diff3, conflict markers, konfliktlösning, konfliktmarkörer, radval
 
 #### method Conflict.Conflict
-- Location: src/JustAnotherGitGui/Services/Conflict.cs:129
+- Location: src/JustAnotherGitGui/Services/Conflict.cs:133
 - Namespace: JustAnotherGitGui.Services
 - Anchor: public Conflict(string path)
-- Called-by: MainWindow.EditConflict (src/JustAnotherGitGui/Views/ConflictEditor.cs:41)
+- Called-by: MainWindow.EditConflict (src/JustAnotherGitGui/Views/ConflictEditor.cs:41), Repository.OpenConflict (src/JustAnotherGitGui/Services/Conflict.cs:237)
 
 #### method Conflict.Unsupported
-- Location: src/JustAnotherGitGui/Services/Conflict.cs:175
+- Location: src/JustAnotherGitGui/Services/Conflict.cs:180
 - Namespace: JustAnotherGitGui.Services
 - Anchor: private static InvalidDataException Unsupported() =>
 
 #### method Conflict.ManualResult
-- Location: src/JustAnotherGitGui/Services/Conflict.cs:178
+- Location: src/JustAnotherGitGui/Services/Conflict.cs:183
 - Namespace: JustAnotherGitGui.Services
 - Anchor: public string ManualResult(string text)
-- Called-by: MergeDraft.PrepareSave (src/JustAnotherGitGui/Views/MergeDraft.cs:142)
+- Called-by: MergeDraft.PrepareSave (src/JustAnotherGitGui/Views/MergeDraft.cs:139)
 
 #### method Conflict.IsResolvedText
-- Location: src/JustAnotherGitGui/Services/Conflict.cs:184
+- Location: src/JustAnotherGitGui/Services/Conflict.cs:189
 - Namespace: JustAnotherGitGui.Services
 - Anchor: public static bool IsResolvedText(string text) =>
 - Summary: Rejects NUL bytes and remaining conflict markers, including markers without branch labels.
 - Tags: säkerhet, konfliktmarkörer, markers
-- Called-by: Conflict.Save (src/JustAnotherGitGui/Services/Conflict.cs:194)
+- Called-by: Conflict.Save (src/JustAnotherGitGui/Services/Conflict.cs:199)
 
 #### method Conflict.Read
-- Location: src/JustAnotherGitGui/Services/Conflict.cs:187
+- Location: src/JustAnotherGitGui/Services/Conflict.cs:192
 - Namespace: JustAnotherGitGui.Services
 - Anchor: private string Read()
-- Called-by: Conflict.Save (src/JustAnotherGitGui/Services/Conflict.cs:194)
+- Called-by: Conflict.Save (src/JustAnotherGitGui/Services/Conflict.cs:199)
 
 #### method Conflict.Save
-- Location: src/JustAnotherGitGui/Services/Conflict.cs:194
+- Location: src/JustAnotherGitGui/Services/Conflict.cs:199
 - Namespace: JustAnotherGitGui.Services
 - Anchor: public void Save(string result)
-- Calls: Conflict.Read (src/JustAnotherGitGui/Services/Conflict.cs:187), Conflict.IsResolvedText (src/JustAnotherGitGui/Services/Conflict.cs:184)
-- Called-by: Conflict.SaveAndStage (src/JustAnotherGitGui/Services/Conflict.cs:210)
+- Calls: Conflict.Read (src/JustAnotherGitGui/Services/Conflict.cs:192), Conflict.IsResolvedText (src/JustAnotherGitGui/Services/Conflict.cs:189)
+- Called-by: Conflict.SaveAndStage (src/JustAnotherGitGui/Services/Conflict.cs:215)
 
 ### class Repository
-- Location: src/JustAnotherGitGui/Services/Conflict.cs:230
+- Location: src/JustAnotherGitGui/Services/Conflict.cs:235
 - Namespace: JustAnotherGitGui.Services
 - Anchor: public sealed partial class Repository
+- Summary: Loads a conflicted file with the index stages used to verify a resolution before saving.
+- Tags: konflikt, git index, radslut
 
 #### method Repository.ConflictStages
-- Location: src/JustAnotherGitGui/Services/Conflict.cs:232
+- Location: src/JustAnotherGitGui/Services/Conflict.cs:274
 - Namespace: JustAnotherGitGui.Services
 - Anchor: public async Task<string> ConflictStages(string path)
-- Called-by: Conflict.SaveAndStage (src/JustAnotherGitGui/Services/Conflict.cs:210), MainWindow.EditConflict (src/JustAnotherGitGui/Views/ConflictEditor.cs:41)
+- Called-by: Conflict.SaveAndStage (src/JustAnotherGitGui/Services/Conflict.cs:215), MainWindow.EditConflict (src/JustAnotherGitGui/Views/ConflictEditor.cs:41), Repository.StageResolution (src/JustAnotherGitGui/Services/Conflict.cs:267), Repository.OpenConflict (src/JustAnotherGitGui/Services/Conflict.cs:237)
 
 ### enum ConflictSide
 - Location: src/JustAnotherGitGui/Services/Conflict.cs:7
@@ -2517,59 +2965,92 @@
 - Anchor: public sealed class ConflictSection(string before, List<string> current, List<string> incoming, string newline)
 - Summary: Aligns shared lines and composes one region from selected lines, an ordered combination or a manual replacement.
 - Tags: merge choices, incoming, current, gemensamma rader
-- Calls: ConflictSection.Align (src/JustAnotherGitGui/Services/Conflict.cs:70)
+- Calls: ConflictSection.Align (src/JustAnotherGitGui/Services/Conflict.cs:81)
 
 #### method ConflictSection.Clear
-- Location: src/JustAnotherGitGui/Services/Conflict.cs:46
+- Location: src/JustAnotherGitGui/Services/Conflict.cs:55
 - Namespace: JustAnotherGitGui.Services
 - Anchor: public void Clear()
 
 #### method ConflictSection.Take
-- Location: src/JustAnotherGitGui/Services/Conflict.cs:53
+- Location: src/JustAnotherGitGui/Services/Conflict.cs:63
 - Namespace: JustAnotherGitGui.Services
 - Anchor: public void Take(ConflictSide side, bool incomingFirst = false)
-- Called-by: MergeDraft.PrepareSave (src/JustAnotherGitGui/Views/MergeDraft.cs:142)
+- Called-by: MergeDraft.PrepareSave (src/JustAnotherGitGui/Views/MergeDraft.cs:139)
 
 #### method ConflictSection.Replace
-- Location: src/JustAnotherGitGui/Services/Conflict.cs:61
+- Location: src/JustAnotherGitGui/Services/Conflict.cs:72
 - Namespace: JustAnotherGitGui.Services
 - Anchor: public void Replace(string text)
-- Called-by: MergeDraft.PrepareSave (src/JustAnotherGitGui/Views/MergeDraft.cs:142)
+- Called-by: MergeDraft.PrepareSave (src/JustAnotherGitGui/Views/MergeDraft.cs:139)
 
 #### method ConflictSection.Align
-- Location: src/JustAnotherGitGui/Services/Conflict.cs:70
+- Location: src/JustAnotherGitGui/Services/Conflict.cs:81
 - Namespace: JustAnotherGitGui.Services
 - Anchor: private static IEnumerable<ConflictLine> Align(List<string> left, List<string> right)
 - Called-by: ConflictSection (src/JustAnotherGitGui/Services/Conflict.cs:14)
 
 #### method ConflictSection.IncomingFirst
-- Location: src/JustAnotherGitGui/Services/Conflict.cs:29
+- Location: src/JustAnotherGitGui/Services/Conflict.cs:38
 - Namespace: JustAnotherGitGui.Services
 - Anchor: private IEnumerable<ConflictLine> IncomingFirst()
-- Called-by: ConflictSection.Ordered (src/JustAnotherGitGui/Services/Conflict.cs:27)
+- Called-by: ConflictSection.Ordered (src/JustAnotherGitGui/Services/Conflict.cs:36)
 
 #### method Conflict.SaveAndStage
-- Location: src/JustAnotherGitGui/Services/Conflict.cs:210
+- Location: src/JustAnotherGitGui/Services/Conflict.cs:215
 - Namespace: JustAnotherGitGui.Services
 - Anchor: public async Task SaveAndStage(Repository repository, string stages, string result)
-- Calls: Repository.ConflictStages (src/JustAnotherGitGui/Services/Conflict.cs:232), Conflict.Save (src/JustAnotherGitGui/Services/Conflict.cs:194), Repository.Stage, Repository.Stage (src/JustAnotherGitGui/Services/Repository.cs:72)
+- Summary: Saves an explicitly resolved file and keeps a retry available if staging fails.
+- Tags: merge, save, lös konflikt
+- Calls: Repository.ConflictStages (src/JustAnotherGitGui/Services/Conflict.cs:274), Conflict.Save (src/JustAnotherGitGui/Services/Conflict.cs:199), Repository.Stage, Repository.Stage (src/JustAnotherGitGui/Services/Repository.cs:110), Repository.StageResolution (src/JustAnotherGitGui/Services/Conflict.cs:267)
 - Called-by: MainWindow.EditConflict (src/JustAnotherGitGui/Views/ConflictEditor.cs:41)
 
 #### method ConflictSection.TextFor
-- Location: src/JustAnotherGitGui/Services/Conflict.cs:24
+- Location: src/JustAnotherGitGui/Services/Conflict.cs:26
 - Namespace: JustAnotherGitGui.Services
 - Anchor: internal string TextFor(ConflictSide side, bool incomingFirst) =>
 - Summary: Composes either side or both in click order without modifying the staged resolution.
 - Tags: incoming, current, kombinera
-- Calls: ConflictSection.Ordered (src/JustAnotherGitGui/Services/Conflict.cs:27)
+- Calls: ConflictSection.Ordered (src/JustAnotherGitGui/Services/Conflict.cs:36)
 - Called-by: MergeDraft.Render (src/JustAnotherGitGui/Views/MergeDraft.cs:44)
 
 #### method ConflictSection.Ordered
-- Location: src/JustAnotherGitGui/Services/Conflict.cs:27
+- Location: src/JustAnotherGitGui/Services/Conflict.cs:36
 - Namespace: JustAnotherGitGui.Services
 - Anchor: private IEnumerable<ConflictLine> Ordered(bool incomingFirst) => incomingFirst ? IncomingFirst() : Lines;
-- Calls: ConflictSection.IncomingFirst (src/JustAnotherGitGui/Services/Conflict.cs:29)
-- Called-by: ConflictSection.TextFor (src/JustAnotherGitGui/Services/Conflict.cs:24)
+- Calls: ConflictSection.IncomingFirst (src/JustAnotherGitGui/Services/Conflict.cs:38)
+- Called-by: ConflictSection.TextFor (src/JustAnotherGitGui/Services/Conflict.cs:26)
+
+#### method Repository.StageResolution
+- Location: src/JustAnotherGitGui/Services/Conflict.cs:267
+- Namespace: JustAnotherGitGui.Services
+- Anchor: internal async Task StageResolution(string path, string stages)
+- Summary: Rechecks the conflict stages just before adding a saved resolution to the index.
+- Tags: conflict, merge, konflikt
+- Calls: Repository.ConflictStages (src/JustAnotherGitGui/Services/Conflict.cs:274)
+- Called-by: Conflict.SaveAndStage (src/JustAnotherGitGui/Services/Conflict.cs:215)
+
+#### method ConflictSection.Render
+- Location: src/JustAnotherGitGui/Services/Conflict.cs:29
+- Namespace: JustAnotherGitGui.Services
+- Anchor: private string Render(IEnumerable<ConflictLine> lines, ConflictSide side)
+- Summary: Removes the newline added by conflict markers when the selected original ended mid-line.
+- Tags: radslut, merge, eof
+
+#### method Repository.OpenConflict
+- Location: src/JustAnotherGitGui/Services/Conflict.cs:237
+- Namespace: JustAnotherGitGui.Services
+- Anchor: internal async Task<(Conflict Conflict, string Stages)> OpenConflict(string path)
+- Summary: Reads the original side endings only when the last conflict touches the end of the file.
+- Tags: current, incoming, radbrytning
+- Calls: Repository.ConflictStages (src/JustAnotherGitGui/Services/Conflict.cs:274), Repository.EndsMidLine (src/JustAnotherGitGui/Services/Conflict.cs:257), Conflict.Conflict (src/JustAnotherGitGui/Services/Conflict.cs:133)
+- Called-by: MainWindow.EditConflict (src/JustAnotherGitGui/Views/ConflictEditor.cs:41)
+
+#### method Repository.EndsMidLine
+- Location: src/JustAnotherGitGui/Services/Conflict.cs:257
+- Namespace: JustAnotherGitGui.Services
+- Anchor: private static async Task<bool> EndsMidLine(StreamReader reader)
+- Called-by: Repository.OpenConflict (src/JustAnotherGitGui/Services/Conflict.cs:237)
 
 ## src/JustAnotherGitGui/Views/ConflictEditor.cs
 
@@ -2591,9 +3072,9 @@
 - Location: src/JustAnotherGitGui/Views/ConflictEditor.cs:41
 - Namespace: JustAnotherGitGui.Views
 - Anchor: private async Task EditConflict(Change file, int filesSaved = 0)
-- Summary: Opens a draft and saves against the original index. A successful save can advance to another conflicted file.
-- Tags: stage, next file, konfliktlösning, spara
-- Calls: MainViewModel.Run (src/JustAnotherGitGui/ViewModels/MainViewModel.cs:238), MainViewModel.Use (src/JustAnotherGitGui/ViewModels/MainViewModel.cs:265), Repository.ConflictStages (src/JustAnotherGitGui/Services/Conflict.cs:232), Conflict.Conflict (src/JustAnotherGitGui/Services/Conflict.cs:129), MergeEditor.MergeEditor (src/JustAnotherGitGui/Views/MergeEditor.axaml.cs:40), MergeEditor.PrepareSave (src/JustAnotherGitGui/Views/MergeEditor.axaml.cs:24), Conflict.SaveAndStage (src/JustAnotherGitGui/Services/Conflict.cs:210), MainWindow.ShowConflict (src/JustAnotherGitGui/Views/ConflictEditor.cs:17), MainViewModel.Report (src/JustAnotherGitGui/ViewModels/MainViewModel.cs:230)
+- Summary: Opens a verified resolution draft for the selected tab and stages a save only against the original conflict stages.
+- Tags: stage, next file, konfliktlösning, spara, konflikt, resultat, radslut
+- Calls: MainViewModel.Run (src/JustAnotherGitGui/ViewModels/MainViewModel.cs:286), MainViewModel.Use (src/JustAnotherGitGui/ViewModels/MainViewModel.cs:321), Repository.ConflictStages (src/JustAnotherGitGui/Services/Conflict.cs:274), Conflict.Conflict (src/JustAnotherGitGui/Services/Conflict.cs:133), MergeEditor.MergeEditor (src/JustAnotherGitGui/Views/MergeEditor.axaml.cs:42), MergeEditor.PrepareSave (src/JustAnotherGitGui/Views/MergeEditor.axaml.cs:24), Conflict.SaveAndStage (src/JustAnotherGitGui/Services/Conflict.cs:215), MainWindow.ShowConflict (src/JustAnotherGitGui/Views/ConflictEditor.cs:17), MainViewModel.Report (src/JustAnotherGitGui/ViewModels/MainViewModel.cs:275), Repository.OpenConflict (src/JustAnotherGitGui/Services/Conflict.cs:237)
 - Called-by: MainWindow.Resolve (src/JustAnotherGitGui/Views/ConflictEditor.cs:12)
 
 #### method MainWindow.ShowConflict
@@ -2610,67 +3091,67 @@
 ### class AccountStore
 - Location: src/JustAnotherGitGui/Services/AccountStore.cs:15
 - Namespace: JustAnotherGitGui.Services
-- Anchor: public sealed class AccountStore : IAccountStore
+- Anchor: public sealed class AccountStore(string target = "justanothergitgui-dotnet") : IAccountStore
 - Summary: Keeps the .NET GitHub sign-in separate from legacy credentials using the Linux keyring or Windows Credential Manager.
 - Tags: GitHub, keyring, secret-tool, credential manager, inloggning, nyckelring
 
 #### method AccountStore.Load
-- Location: src/JustAnotherGitGui/Services/AccountStore.cs:19
+- Location: src/JustAnotherGitGui/Services/AccountStore.cs:17
 - Namespace: JustAnotherGitGui.Services
 - Anchor: public async Task<Account?> Load(CancellationToken ct = default)
 - Summary: Reads and validates the .NET credential, distinguishing missing entries from keyring errors.
 - Tags: restore, saved sign-in
-- Calls: AccountStore.ReadCredential (src/JustAnotherGitGui/Services/AccountStore.cs:76), LinuxKeyring.Load (src/JustAnotherGitGui/Services/LinuxKeyring.cs:12)
+- Calls: AccountStore.ReadCredential (src/JustAnotherGitGui/Services/AccountStore.cs:74), LinuxKeyring.Load (src/JustAnotherGitGui/Services/LinuxKeyring.cs:12)
 
 #### method AccountStore.Save
-- Location: src/JustAnotherGitGui/Services/AccountStore.cs:34
+- Location: src/JustAnotherGitGui/Services/AccountStore.cs:32
 - Namespace: JustAnotherGitGui.Services
 - Anchor: public Task Save(Account account, CancellationToken ct = default)
-- Calls: AccountStore.WriteCredential (src/JustAnotherGitGui/Services/AccountStore.cs:91), LinuxKeyring.Save (src/JustAnotherGitGui/Services/LinuxKeyring.cs:22)
+- Calls: AccountStore.WriteCredential (src/JustAnotherGitGui/Services/AccountStore.cs:89), LinuxKeyring.Save (src/JustAnotherGitGui/Services/LinuxKeyring.cs:22)
 
 #### method AccountStore.Delete
-- Location: src/JustAnotherGitGui/Services/AccountStore.cs:42
+- Location: src/JustAnotherGitGui/Services/AccountStore.cs:40
 - Namespace: JustAnotherGitGui.Services
 - Anchor: public Task Delete(CancellationToken ct = default) => OperatingSystem.IsWindows()
-- Calls: LinuxKeyring.Delete (src/JustAnotherGitGui/Services/LinuxKeyring.cs:31), AccountStore.DeleteCredential (src/JustAnotherGitGui/Services/AccountStore.cs:70)
+- Calls: LinuxKeyring.Delete (src/JustAnotherGitGui/Services/LinuxKeyring.cs:31), AccountStore.DeleteCredential (src/JustAnotherGitGui/Services/AccountStore.cs:68)
 
 ### struct Credential
-- Location: src/JustAnotherGitGui/Services/AccountStore.cs:47
+- Location: src/JustAnotherGitGui/Services/AccountStore.cs:45
 - Namespace: JustAnotherGitGui.Services
 - Anchor: private struct Credential
 
 #### method AccountStore.CredWriteW
-- Location: src/JustAnotherGitGui/Services/AccountStore.cs:63
+- Location: src/JustAnotherGitGui/Services/AccountStore.cs:61
 - Namespace: JustAnotherGitGui.Services
 - Anchor: private static extern bool CredWriteW(ref Credential credential, uint flags);
 
 #### method AccountStore.CredReadW
-- Location: src/JustAnotherGitGui/Services/AccountStore.cs:65
+- Location: src/JustAnotherGitGui/Services/AccountStore.cs:63
 - Namespace: JustAnotherGitGui.Services
 - Anchor: private static extern bool CredReadW(string target, uint type, uint flags, out IntPtr credential);
 
 #### method AccountStore.CredDeleteW
-- Location: src/JustAnotherGitGui/Services/AccountStore.cs:67
+- Location: src/JustAnotherGitGui/Services/AccountStore.cs:65
 - Namespace: JustAnotherGitGui.Services
 - Anchor: private static extern bool CredDeleteW(string target, uint type, uint flags);
-- Called-by: AccountStore.DeleteCredential (src/JustAnotherGitGui/Services/AccountStore.cs:70)
+- Called-by: AccountStore.DeleteCredential (src/JustAnotherGitGui/Services/AccountStore.cs:68)
 
 #### method AccountStore.CredFree
-- Location: src/JustAnotherGitGui/Services/AccountStore.cs:68
+- Location: src/JustAnotherGitGui/Services/AccountStore.cs:66
 - Namespace: JustAnotherGitGui.Services
 - Anchor: [DllImport("advapi32.dll")] private static extern void CredFree(IntPtr buffer);
 
 #### method AccountStore.ReadCredential
-- Location: src/JustAnotherGitGui/Services/AccountStore.cs:76
+- Location: src/JustAnotherGitGui/Services/AccountStore.cs:74
 - Namespace: JustAnotherGitGui.Services
-- Anchor: private static string? ReadCredential()
-- Called-by: AccountStore.Load (src/JustAnotherGitGui/Services/AccountStore.cs:19)
+- Anchor: private string? ReadCredential()
+- Called-by: AccountStore.Load (src/JustAnotherGitGui/Services/AccountStore.cs:17)
 
 #### method AccountStore.WriteCredential
-- Location: src/JustAnotherGitGui/Services/AccountStore.cs:91
+- Location: src/JustAnotherGitGui/Services/AccountStore.cs:89
 - Namespace: JustAnotherGitGui.Services
-- Anchor: private static void WriteCredential(string json)
-- Called-by: AccountStore.Save (src/JustAnotherGitGui/Services/AccountStore.cs:34)
+- Anchor: private void WriteCredential(string json)
+- Called-by: AccountStore.Save (src/JustAnotherGitGui/Services/AccountStore.cs:32)
 
 ### interface IAccountStore
 - Location: src/JustAnotherGitGui/Services/AccountStore.cs:7
@@ -2683,86 +3164,115 @@
 - Location: src/JustAnotherGitGui/Services/AccountStore.cs:9
 - Namespace: JustAnotherGitGui.Services
 - Anchor: Task<Account?> Load(CancellationToken ct);
-- Called-by: MainViewModel.LoadSignIn (src/JustAnotherGitGui/ViewModels/MainViewModel.cs:402)
+- Called-by: MainViewModel.LoadSignIn (src/JustAnotherGitGui/ViewModels/MainViewModel.cs:508)
 
 #### method IAccountStore.Save
 - Location: src/JustAnotherGitGui/Services/AccountStore.cs:10
 - Namespace: JustAnotherGitGui.Services
 - Anchor: Task Save(Account account, CancellationToken ct);
-- Called-by: MainViewModel.SignIn (src/JustAnotherGitGui/ViewModels/MainViewModel.cs:409)
+- Called-by: MainViewModel.SignIn (src/JustAnotherGitGui/ViewModels/MainViewModel.cs:515)
 
 #### method IAccountStore.Delete
 - Location: src/JustAnotherGitGui/Services/AccountStore.cs:11
 - Namespace: JustAnotherGitGui.Services
 - Anchor: Task Delete(CancellationToken ct);
-- Called-by: MainViewModel.SignOut (src/JustAnotherGitGui/ViewModels/MainViewModel.cs:426)
+- Called-by: MainViewModel.SignOut (src/JustAnotherGitGui/ViewModels/MainViewModel.cs:532)
 
 #### method AccountStore.DeleteCredential
-- Location: src/JustAnotherGitGui/Services/AccountStore.cs:70
+- Location: src/JustAnotherGitGui/Services/AccountStore.cs:68
 - Namespace: JustAnotherGitGui.Services
-- Anchor: private static void DeleteCredential()
-- Calls: AccountStore.CredDeleteW (src/JustAnotherGitGui/Services/AccountStore.cs:67)
-- Called-by: AccountStore.Delete (src/JustAnotherGitGui/Services/AccountStore.cs:42)
+- Anchor: private void DeleteCredential()
+- Calls: AccountStore.CredDeleteW (src/JustAnotherGitGui/Services/AccountStore.cs:65)
+- Called-by: AccountStore.Delete (src/JustAnotherGitGui/Services/AccountStore.cs:40)
 
 ## tests/JustAnotherGitGui.Tests/GitHubTests.cs
 
 ### class GitHubTests
-- Location: tests/JustAnotherGitGui.Tests/GitHubTests.cs:8
+- Location: tests/JustAnotherGitGui.Tests/GitHubTests.cs:9
 - Namespace: JustAnotherGitGui.Tests
 - Anchor: public sealed class GitHubTests
 - Summary: Tests device authorization, cancellation, private repository access and pull request links with simulated HTTP and local Git remotes.
 - Tags: GitHub, OAuth, device flow, pull request, inloggning, enhetskod, privata repon
 
 ### class Mock
-- Location: tests/JustAnotherGitGui.Tests/GitHubTests.cs:10
+- Location: tests/JustAnotherGitGui.Tests/GitHubTests.cs:40
 - Namespace: JustAnotherGitGui.Tests
 - Anchor: internal sealed class Mock(params string[] replies) : HttpMessageHandler
 - Summary: Supplies controlled GitHub HTTP responses without contacting a live account.
 - Extends: HttpMessageHandler
 
 #### method Mock.SendAsync
-- Location: tests/JustAnotherGitGui.Tests/GitHubTests.cs:15
+- Location: tests/JustAnotherGitGui.Tests/GitHubTests.cs:47
 - Namespace: JustAnotherGitGui.Tests
 - Anchor: protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token)
 
 #### method GitHubTests.DeviceAndPullRequests
-- Location: tests/JustAnotherGitGui.Tests/GitHubTests.cs:44
+- Location: tests/JustAnotherGitGui.Tests/GitHubTests.cs:84
 - Namespace: JustAnotherGitGui.Tests
 - Anchor: public async Task DeviceAndPullRequests()
 - Calls: GitHub.SignIn, GitHub.PullRequest
 
 #### method GitHubTests.DeviceDenial
-- Location: tests/JustAnotherGitGui.Tests/GitHubTests.cs:105
+- Location: tests/JustAnotherGitGui.Tests/GitHubTests.cs:226
 - Namespace: JustAnotherGitGui.Tests
 - Anchor: public async Task DeviceDenial()
 - Calls: GitHub.SignIn
 
 #### method GitHubTests.DevicePollingStopsOnCancellation
-- Location: tests/JustAnotherGitGui.Tests/GitHubTests.cs:152
+- Location: tests/JustAnotherGitGui.Tests/GitHubTests.cs:273
 - Namespace: JustAnotherGitGui.Tests
 - Anchor: public async Task DevicePollingStopsOnCancellation()
 - Calls: GitHub.SignIn
 
 #### method GitHubTests.PrivateListingAndSyncKeepCredentialsOutOfRepositoryConfig
-- Location: tests/JustAnotherGitGui.Tests/GitHubTests.cs:61
+- Location: tests/JustAnotherGitGui.Tests/GitHubTests.cs:175
 - Namespace: JustAnotherGitGui.Tests
 - Anchor: public async Task PrivateListingAndSyncKeepCredentialsOutOfRepositoryConfig()
 - Calls: GitHub.Repos, Repository.Clone, Repository.Push, Repository.Fetch, Repository.Pull
 
 #### method GitHubTests.DeviceErrorsDoNotPromptOrDiscloseResponse
-- Location: tests/JustAnotherGitGui.Tests/GitHubTests.cs:127
+- Location: tests/JustAnotherGitGui.Tests/GitHubTests.cs:248
 - Namespace: JustAnotherGitGui.Tests
 - Anchor: public async Task DeviceErrorsDoNotPromptOrDiscloseResponse(string response, string expected)
 
 #### method GitHubTests.DevicePollingStopsBeforeExpiredRequest
-- Location: tests/JustAnotherGitGui.Tests/GitHubTests.cs:142
+- Location: tests/JustAnotherGitGui.Tests/GitHubTests.cs:263
 - Namespace: JustAnotherGitGui.Tests
 - Anchor: public async Task DevicePollingStopsBeforeExpiredRequest(string response)
 
 #### method GitHubTests.RejectedAccountSuggestsReconnectingWithoutDisclosingResponse
-- Location: tests/JustAnotherGitGui.Tests/GitHubTests.cs:112
+- Location: tests/JustAnotherGitGui.Tests/GitHubTests.cs:233
 - Namespace: JustAnotherGitGui.Tests
 - Anchor: public async Task RejectedAccountSuggestsReconnectingWithoutDisclosingResponse()
+
+#### method GitHubTests.PrivateRepositoriesOnLaterPagesRemainSelectable
+- Location: tests/JustAnotherGitGui.Tests/GitHubTests.cs:110
+- Namespace: JustAnotherGitGui.Tests
+- Anchor: public async Task PrivateRepositoriesOnLaterPagesRemainSelectable()
+
+#### method GitHubTests.PullRequestRecognizesOriginsWithoutEnablingGitHubHttpAuth
+- Location: tests/JustAnotherGitGui.Tests/GitHubTests.cs:126
+- Namespace: JustAnotherGitGui.Tests
+- Anchor: public async Task PullRequestRecognizesOriginsWithoutEnablingGitHubHttpAuth(string origin)
+
+#### method GitHubTests.PublishRejectsMismatchedVisibilityOrDestination
+- Location: tests/JustAnotherGitGui.Tests/GitHubTests.cs:140
+- Namespace: JustAnotherGitGui.Tests
+- Anchor: public async Task PublishRejectsMismatchedVisibilityOrDestination(string reply)
+
+#### method GitHubTests.WindowsCredentialManagerRestoresAndRemovesAnIsolatedSignIn
+- Location: tests/JustAnotherGitGui.Tests/GitHubTests.cs:12
+- Namespace: JustAnotherGitGui.Tests
+- Anchor: public async Task WindowsCredentialManagerRestoresAndRemovesAnIsolatedSignIn()
+- Summary: Verifies restart and sign-out using a unique Windows credential target and a synthetic account.
+- Tags: windows, credential manager, inloggning
+
+#### method GitHubTests.PushUsesItsOwnAddressAndGitHubCredentials
+- Location: tests/JustAnotherGitGui.Tests/GitHubTests.cs:150
+- Namespace: JustAnotherGitGui.Tests
+- Anchor: public async Task PushUsesItsOwnAddressAndGitHubCredentials()
+- Summary: Checks that SSH and HTTPS addresses can differ between fetch and push, including a real local transfer.
+- Tags: pushurl, inloggning, autentisering
 
 ## src/JustAnotherGitGui/Services/Reset.cs
 
@@ -2818,7 +3328,7 @@
 - Namespace: JustAnotherGitGui.Views
 - Anchor: private void Navigate(int index, bool scrollSources = true)
 - Calls: MergeEditor.Refresh (src/JustAnotherGitGui/Views/MergeEditor.axaml.cs:201), MergeEditor.ScrollSources (src/JustAnotherGitGui/Views/MergeEditor.axaml.cs:171), MergeEditor.ScrollResult (src/JustAnotherGitGui/Views/MergeEditor.axaml.cs:180), MergeEditor.RevealBlock (src/JustAnotherGitGui/Views/MergeEditor.axaml.cs:160), MergeEditor.MatchLargeBlock (src/JustAnotherGitGui/Views/MergeEditor.axaml.cs:144)
-- Called-by: MergeEditor.MergeEditor (src/JustAnotherGitGui/Views/MergeEditor.axaml.cs:40), MergeEditor.PreviousConflict (src/JustAnotherGitGui/Views/MergeEditor.axaml.cs:305), MergeEditor.NextConflict (src/JustAnotherGitGui/Views/MergeEditor.axaml.cs:306), MergeEditor.NextUnresolved (src/JustAnotherGitGui/Views/MergeEditor.axaml.cs:307), SourceSide.Build (src/JustAnotherGitGui/Views/MergeEditor.Rendering.cs:52)
+- Called-by: MergeEditor.MergeEditor (src/JustAnotherGitGui/Views/MergeEditor.axaml.cs:42), MergeEditor.PreviousConflict (src/JustAnotherGitGui/Views/MergeEditor.axaml.cs:305), MergeEditor.NextConflict (src/JustAnotherGitGui/Views/MergeEditor.axaml.cs:306), MergeEditor.NextUnresolved (src/JustAnotherGitGui/Views/MergeEditor.axaml.cs:307), SourceSide.Build (src/JustAnotherGitGui/Views/MergeEditor.Rendering.cs:52)
 
 #### method MergeEditor.PreviousConflict
 - Location: src/JustAnotherGitGui/Views/MergeEditor.axaml.cs:305
@@ -2859,7 +3369,7 @@
 - Namespace: JustAnotherGitGui.Views
 - Anchor: private void SyncSources(SourceSide source)
 - Calls: SourceSide.Marks (src/JustAnotherGitGui/Views/MergeEditor.Rendering.cs:110), MergeEditor.Scroll (src/JustAnotherGitGui/Views/MergeEditor.axaml.cs:123), MergeEditor.MatchLargeBlock (src/JustAnotherGitGui/Views/MergeEditor.axaml.cs:144)
-- Called-by: MergeEditor.MergeEditor (src/JustAnotherGitGui/Views/MergeEditor.axaml.cs:40)
+- Called-by: MergeEditor.MergeEditor (src/JustAnotherGitGui/Views/MergeEditor.axaml.cs:42)
 
 #### method MergeEditor.NextUnresolved
 - Location: src/JustAnotherGitGui/Views/MergeEditor.axaml.cs:307
@@ -2871,7 +3381,7 @@
 - Location: src/JustAnotherGitGui/Views/MergeEditor.axaml.cs:24
 - Namespace: JustAnotherGitGui.Views
 - Anchor: internal string PrepareSave() => draft.PrepareSave();
-- Calls: MergeDraft.PrepareSave (src/JustAnotherGitGui/Views/MergeDraft.cs:142)
+- Calls: MergeDraft.PrepareSave (src/JustAnotherGitGui/Views/MergeDraft.cs:139)
 - Called-by: MainWindow.EditConflict (src/JustAnotherGitGui/Views/ConflictEditor.cs:41)
 
 #### method MergeEditor.SetFileProgress
@@ -2880,13 +3390,13 @@
 - Anchor: internal void SetFileProgress(int remaining, string? nextPath)
 - Summary: Shows the file counter and switches the primary action between Save & Next and Save and stage.
 - Tags: filnummer, nästa fil, save and next
-- Called-by: MainWindow.ShowConflict (src/JustAnotherGitGui/Views/ConflictEditor.cs:17), MergeEditor.MergeEditor (src/JustAnotherGitGui/Views/MergeEditor.axaml.cs:40)
+- Called-by: MainWindow.ShowConflict (src/JustAnotherGitGui/Views/ConflictEditor.cs:17), MergeEditor.MergeEditor (src/JustAnotherGitGui/Views/MergeEditor.axaml.cs:42)
 
 #### method MergeEditor.Configure
 - Location: src/JustAnotherGitGui/Views/MergeEditor.axaml.cs:103
 - Namespace: JustAnotherGitGui.Views
 - Anchor: private static void Configure(TextEditor editor)
-- Called-by: MergeEditor.MergeEditor (src/JustAnotherGitGui/Views/MergeEditor.axaml.cs:40), SourceSide.Build (src/JustAnotherGitGui/Views/MergeEditor.Rendering.cs:52)
+- Called-by: MergeEditor.MergeEditor (src/JustAnotherGitGui/Views/MergeEditor.axaml.cs:42), SourceSide.Build (src/JustAnotherGitGui/Views/MergeEditor.Rendering.cs:52)
 
 #### method MergeEditor.Scroll
 - Location: src/JustAnotherGitGui/Views/MergeEditor.axaml.cs:123
@@ -2925,7 +3435,7 @@
 - Summary: Shows unresolved blocks, pending replacements and the Save and Undo button states.
 - Tags: olöst, bekräfta, knappar
 - Calls: SourceSide.Marks (src/JustAnotherGitGui/Views/MergeEditor.Rendering.cs:110), MergeEditor.UndoState (src/JustAnotherGitGui/Views/MergeEditor.axaml.cs:256)
-- Called-by: MergeEditor.MergeEditor (src/JustAnotherGitGui/Views/MergeEditor.axaml.cs:40), MergeEditor.Navigate (src/JustAnotherGitGui/Views/MergeEditor.axaml.cs:190), MergeEditor.Choose (src/JustAnotherGitGui/Views/MergeEditor.axaml.cs:262)
+- Called-by: MergeEditor.MergeEditor (src/JustAnotherGitGui/Views/MergeEditor.axaml.cs:42), MergeEditor.Navigate (src/JustAnotherGitGui/Views/MergeEditor.axaml.cs:190), MergeEditor.Choose (src/JustAnotherGitGui/Views/MergeEditor.axaml.cs:262)
 
 #### method MergeEditor.UndoState
 - Location: src/JustAnotherGitGui/Views/MergeEditor.axaml.cs:256
@@ -2939,7 +3449,7 @@
 - Anchor: private void Choose(int index, ConflictSide pick, bool omit = false, bool replace = false)
 - Summary: Applies a block choice after protecting manual edits from accidental replacement.
 - Tags: manual edit, blockval, byta sida
-- Calls: MergeDraft.Choose (src/JustAnotherGitGui/Views/MergeDraft.cs:53), MergeEditor.RevealBlock (src/JustAnotherGitGui/Views/MergeEditor.axaml.cs:160), MergeEditor.Refresh (src/JustAnotherGitGui/Views/MergeEditor.axaml.cs:201), MergeEditor.ScrollResult (src/JustAnotherGitGui/Views/MergeEditor.axaml.cs:180), MergeEditor.MatchLargeBlock (src/JustAnotherGitGui/Views/MergeEditor.axaml.cs:144)
+- Calls: MergeDraft.Choose (src/JustAnotherGitGui/Views/MergeDraft.cs:50), MergeEditor.RevealBlock (src/JustAnotherGitGui/Views/MergeEditor.axaml.cs:160), MergeEditor.Refresh (src/JustAnotherGitGui/Views/MergeEditor.axaml.cs:201), MergeEditor.ScrollResult (src/JustAnotherGitGui/Views/MergeEditor.axaml.cs:180), MergeEditor.MatchLargeBlock (src/JustAnotherGitGui/Views/MergeEditor.axaml.cs:144)
 - Called-by: MergeEditor.Omit (src/JustAnotherGitGui/Views/MergeEditor.axaml.cs:291), MergeEditor.ClearSelection (src/JustAnotherGitGui/Views/MergeEditor.axaml.cs:292), MergeEditor.ReplaceEdit (src/JustAnotherGitGui/Views/MergeEditor.axaml.cs:294), SourceSide.BlockCheck (src/JustAnotherGitGui/Views/MergeEditor.Rendering.cs:152)
 
 #### method MergeEditor.KeepEdit
@@ -2983,7 +3493,7 @@
 - Location: src/JustAnotherGitGui/Views/MergeDraft.cs:26
 - Namespace: JustAnotherGitGui.Views
 - Anchor: internal MergeDraft(Conflict conflict)
-- Called-by: MergeEditor.MergeEditor (src/JustAnotherGitGui/Views/MergeEditor.axaml.cs:40)
+- Called-by: MergeEditor.MergeEditor (src/JustAnotherGitGui/Views/MergeEditor.axaml.cs:42)
 
 #### method MergeDraft.Lf
 - Location: src/JustAnotherGitGui/Views/MergeDraft.cs:42
@@ -2995,32 +3505,32 @@
 - Location: src/JustAnotherGitGui/Views/MergeDraft.cs:44
 - Namespace: JustAnotherGitGui.Views
 - Anchor: private string Render(int index, BlockSpan span)
-- Calls: ConflictSection.TextFor (src/JustAnotherGitGui/Services/Conflict.cs:24), MergeDraft.Lf (src/JustAnotherGitGui/Views/MergeDraft.cs:42)
-- Called-by: MergeDraft.Choose (src/JustAnotherGitGui/Views/MergeDraft.cs:53), MergeDraft.OnChange (src/JustAnotherGitGui/Views/MergeDraft.cs:80)
+- Calls: ConflictSection.TextFor (src/JustAnotherGitGui/Services/Conflict.cs:26), MergeDraft.Lf (src/JustAnotherGitGui/Views/MergeDraft.cs:42)
+- Called-by: MergeDraft.Choose (src/JustAnotherGitGui/Views/MergeDraft.cs:50), MergeDraft.OnChange (src/JustAnotherGitGui/Views/MergeDraft.cs:77)
 
 #### method MergeDraft.Choose
-- Location: src/JustAnotherGitGui/Views/MergeDraft.cs:53
+- Location: src/JustAnotherGitGui/Views/MergeDraft.cs:50
 - Namespace: JustAnotherGitGui.Views
 - Anchor: internal void Choose(int index, ConflictSide pick, bool omit, bool replaceEdit)
-- Calls: MergeDraft.Render (src/JustAnotherGitGui/Views/MergeDraft.cs:44), MergeDraft.Record (src/JustAnotherGitGui/Views/MergeDraft.cs:130)
+- Calls: MergeDraft.Render (src/JustAnotherGitGui/Views/MergeDraft.cs:44), MergeDraft.Record (src/JustAnotherGitGui/Views/MergeDraft.cs:127)
 - Called-by: MergeEditor.Choose (src/JustAnotherGitGui/Views/MergeEditor.axaml.cs:262)
 
 #### method MergeDraft.OnChange
-- Location: src/JustAnotherGitGui/Views/MergeDraft.cs:80
+- Location: src/JustAnotherGitGui/Views/MergeDraft.cs:77
 - Namespace: JustAnotherGitGui.Views
 - Anchor: private void OnChange(object? sender, DocumentChangeEventArgs e)
 - Summary: Moves following blocks after typing and guards edits that span multiple conflicts.
 - Tags: edit, klistra in, redigera
-- Calls: MergeDraft.Render (src/JustAnotherGitGui/Views/MergeDraft.cs:44), MergeDraft.Record (src/JustAnotherGitGui/Views/MergeDraft.cs:130)
+- Calls: MergeDraft.Render (src/JustAnotherGitGui/Views/MergeDraft.cs:44), MergeDraft.Record (src/JustAnotherGitGui/Views/MergeDraft.cs:127)
 
 #### method MergeDraft.Record
-- Location: src/JustAnotherGitGui/Views/MergeDraft.cs:130
+- Location: src/JustAnotherGitGui/Views/MergeDraft.cs:127
 - Namespace: JustAnotherGitGui.Views
 - Anchor: private void Record(BlockSpan[] next)
-- Called-by: MergeDraft.Choose (src/JustAnotherGitGui/Views/MergeDraft.cs:53), MergeDraft.OnChange (src/JustAnotherGitGui/Views/MergeDraft.cs:80)
+- Called-by: MergeDraft.Choose (src/JustAnotherGitGui/Views/MergeDraft.cs:50), MergeDraft.OnChange (src/JustAnotherGitGui/Views/MergeDraft.cs:77)
 
 ### class RestoreSpans
-- Location: src/JustAnotherGitGui/Views/MergeDraft.cs:136
+- Location: src/JustAnotherGitGui/Views/MergeDraft.cs:133
 - Namespace: JustAnotherGitGui.Views
 - Anchor: private sealed class RestoreSpans(MergeDraft owner, BlockSpan[] before, BlockSpan[] after) : IUndoableOperation
 - Summary: Restores block positions and selections in the same undo operation as the corresponding text change.
@@ -3028,20 +3538,20 @@
 - Implements: IUndoableOperation (external)
 
 #### method RestoreSpans.Undo
-- Location: src/JustAnotherGitGui/Views/MergeDraft.cs:138
+- Location: src/JustAnotherGitGui/Views/MergeDraft.cs:135
 - Namespace: JustAnotherGitGui.Views
 - Anchor: public void Undo() => owner.spans = before;
 
 #### method RestoreSpans.Redo
-- Location: src/JustAnotherGitGui/Views/MergeDraft.cs:139
+- Location: src/JustAnotherGitGui/Views/MergeDraft.cs:136
 - Namespace: JustAnotherGitGui.Views
 - Anchor: public void Redo() => owner.spans = after;
 
 #### method MergeDraft.PrepareSave
-- Location: src/JustAnotherGitGui/Views/MergeDraft.cs:142
+- Location: src/JustAnotherGitGui/Views/MergeDraft.cs:139
 - Namespace: JustAnotherGitGui.Views
 - Anchor: internal string PrepareSave()
-- Calls: Conflict.ManualResult (src/JustAnotherGitGui/Services/Conflict.cs:178), ConflictSection.Replace (src/JustAnotherGitGui/Services/Conflict.cs:61), ConflictSection.Take (src/JustAnotherGitGui/Services/Conflict.cs:53)
+- Calls: Conflict.ManualResult (src/JustAnotherGitGui/Services/Conflict.cs:183), ConflictSection.Replace (src/JustAnotherGitGui/Services/Conflict.cs:72), ConflictSection.Take (src/JustAnotherGitGui/Services/Conflict.cs:63)
 - Called-by: MergeEditor.PrepareSave (src/JustAnotherGitGui/Views/MergeEditor.axaml.cs:24)
 
 ## src/JustAnotherGitGui/Views/MergeEditor.Rendering.cs
@@ -3070,7 +3580,7 @@
 - Namespace: JustAnotherGitGui.Views
 - Anchor: public void Build()
 - Calls: SourceSide.BlockCheck (src/JustAnotherGitGui/Views/MergeEditor.Rendering.cs:152), SourceSide.Marks (src/JustAnotherGitGui/Views/MergeEditor.Rendering.cs:110), MergeEditor.Configure (src/JustAnotherGitGui/Views/MergeEditor.axaml.cs:103), MergeEditor.Navigate (src/JustAnotherGitGui/Views/MergeEditor.axaml.cs:190)
-- Called-by: MergeEditor.MergeEditor (src/JustAnotherGitGui/Views/MergeEditor.axaml.cs:40)
+- Called-by: MergeEditor.MergeEditor (src/JustAnotherGitGui/Views/MergeEditor.axaml.cs:42)
 
 #### method SourceSide.Marks
 - Location: src/JustAnotherGitGui/Views/MergeEditor.Rendering.cs:110
@@ -3124,43 +3634,55 @@
 - Location: tests/JustAnotherGitGui.Tests/MergeEditorTests.cs:18
 - Namespace: JustAnotherGitGui.Tests
 - Anchor: private static CheckBox Block(MergeEditor editor, string name) =>
-- Called-by: WindowTests.MergeEditorAdvancesToHiddenFileOnlyAfterStagingAndNeverCommits (tests/JustAnotherGitGui.Tests/MergeEditorTests.cs:46), WindowTests.MergeEditorKeepsLongBlockSelectorsVisibleAndProtectsTypedResult (tests/JustAnotherGitGui.Tests/MergeEditorTests.cs:225), WindowTests.MergeEditorKeepingCurrentCanFinishMergeWithNoStagedDifferences (tests/JustAnotherGitGui.Tests/MergeEditorTests.cs:136), WindowTests.MergeEditorProtectsUnresolvedRangesAndRestoresThemWithKeyboardUndo (tests/JustAnotherGitGui.Tests/MergeEditorTests.cs:174)
+- Called-by: WindowTests.MergeEditorAdvancesToHiddenFileOnlyAfterStagingAndNeverCommits (tests/JustAnotherGitGui.Tests/MergeEditorTests.cs:103), WindowTests.MergeEditorKeepsLongBlockSelectorsVisibleAndProtectsTypedResult (tests/JustAnotherGitGui.Tests/MergeEditorTests.cs:332), WindowTests.MergeEditorKeepingCurrentCanFinishMergeWithNoStagedDifferences (tests/JustAnotherGitGui.Tests/MergeEditorTests.cs:243), WindowTests.MergeEditorProtectsUnresolvedRangesAndRestoresThemWithKeyboardUndo (tests/JustAnotherGitGui.Tests/MergeEditorTests.cs:281)
 
 #### method WindowTests.Press
 - Location: tests/JustAnotherGitGui.Tests/MergeEditorTests.cs:21
 - Namespace: JustAnotherGitGui.Tests
 - Anchor: private static void Press(Control view, string name)
-- Called-by: WindowTests.MergeEditorAdvancesToHiddenFileOnlyAfterStagingAndNeverCommits (tests/JustAnotherGitGui.Tests/MergeEditorTests.cs:46), WindowTests.MergeEditorKeepsLongBlockSelectorsVisibleAndProtectsTypedResult (tests/JustAnotherGitGui.Tests/MergeEditorTests.cs:225), WindowTests.MergeEditorKeepingCurrentCanFinishMergeWithNoStagedDifferences (tests/JustAnotherGitGui.Tests/MergeEditorTests.cs:136), WindowTests.MergeEditorProtectsUnresolvedRangesAndRestoresThemWithKeyboardUndo (tests/JustAnotherGitGui.Tests/MergeEditorTests.cs:174)
+- Called-by: WindowTests.MergeEditorAdvancesToHiddenFileOnlyAfterStagingAndNeverCommits (tests/JustAnotherGitGui.Tests/MergeEditorTests.cs:103), WindowTests.MergeEditorKeepsLongBlockSelectorsVisibleAndProtectsTypedResult (tests/JustAnotherGitGui.Tests/MergeEditorTests.cs:332), WindowTests.MergeEditorKeepingCurrentCanFinishMergeWithNoStagedDifferences (tests/JustAnotherGitGui.Tests/MergeEditorTests.cs:243), WindowTests.MergeEditorProtectsUnresolvedRangesAndRestoresThemWithKeyboardUndo (tests/JustAnotherGitGui.Tests/MergeEditorTests.cs:281)
 
 #### method WindowTests.MergeEditorAdvancesToHiddenFileOnlyAfterStagingAndNeverCommits
-- Location: tests/JustAnotherGitGui.Tests/MergeEditorTests.cs:46
+- Location: tests/JustAnotherGitGui.Tests/MergeEditorTests.cs:103
 - Namespace: JustAnotherGitGui.Tests
 - Anchor: public async Task MergeEditorAdvancesToHiddenFileOnlyAfterStagingAndNeverCommits()
-- Calls: WindowTests.CreateConflicts (tests/JustAnotherGitGui.Tests/MergeEditorTests.cs:28), WindowTests.Block (tests/JustAnotherGitGui.Tests/MergeEditorTests.cs:18), WindowTests.Press (tests/JustAnotherGitGui.Tests/MergeEditorTests.cs:21), WindowTests.Idle (tests/JustAnotherGitGui.Tests/WindowTests.cs:1249)
+- Calls: WindowTests.CreateConflicts (tests/JustAnotherGitGui.Tests/MergeEditorTests.cs:28), WindowTests.Block (tests/JustAnotherGitGui.Tests/MergeEditorTests.cs:18), WindowTests.Press (tests/JustAnotherGitGui.Tests/MergeEditorTests.cs:21), WindowTests.Idle (tests/JustAnotherGitGui.Tests/WindowTests.cs:1594)
 
 #### method WindowTests.MergeEditorKeepsLongBlockSelectorsVisibleAndProtectsTypedResult
-- Location: tests/JustAnotherGitGui.Tests/MergeEditorTests.cs:225
+- Location: tests/JustAnotherGitGui.Tests/MergeEditorTests.cs:332
 - Namespace: JustAnotherGitGui.Tests
 - Anchor: public async Task MergeEditorKeepsLongBlockSelectorsVisibleAndProtectsTypedResult()
-- Calls: WindowTests.Block (tests/JustAnotherGitGui.Tests/MergeEditorTests.cs:18), WindowTests.Press (tests/JustAnotherGitGui.Tests/MergeEditorTests.cs:21), WindowTests.Capture (tests/JustAnotherGitGui.Tests/WindowTests.cs:1256)
+- Calls: WindowTests.Block (tests/JustAnotherGitGui.Tests/MergeEditorTests.cs:18), WindowTests.Press (tests/JustAnotherGitGui.Tests/MergeEditorTests.cs:21), WindowTests.Capture (tests/JustAnotherGitGui.Tests/WindowTests.cs:1601)
 
 #### method WindowTests.CreateConflicts
 - Location: tests/JustAnotherGitGui.Tests/MergeEditorTests.cs:28
 - Namespace: JustAnotherGitGui.Tests
 - Anchor: private static async Task CreateConflicts(Sandbox sandbox, params string[] files)
-- Called-by: WindowTests.MergeEditorAdvancesToHiddenFileOnlyAfterStagingAndNeverCommits (tests/JustAnotherGitGui.Tests/MergeEditorTests.cs:46), WindowTests.MergeEditorKeepingCurrentCanFinishMergeWithNoStagedDifferences (tests/JustAnotherGitGui.Tests/MergeEditorTests.cs:136)
+- Called-by: WindowTests.MergeEditorAdvancesToHiddenFileOnlyAfterStagingAndNeverCommits (tests/JustAnotherGitGui.Tests/MergeEditorTests.cs:103), WindowTests.MergeEditorKeepingCurrentCanFinishMergeWithNoStagedDifferences (tests/JustAnotherGitGui.Tests/MergeEditorTests.cs:243)
 
 #### method WindowTests.MergeEditorKeepingCurrentCanFinishMergeWithNoStagedDifferences
-- Location: tests/JustAnotherGitGui.Tests/MergeEditorTests.cs:136
+- Location: tests/JustAnotherGitGui.Tests/MergeEditorTests.cs:243
 - Namespace: JustAnotherGitGui.Tests
 - Anchor: public async Task MergeEditorKeepingCurrentCanFinishMergeWithNoStagedDifferences()
-- Calls: WindowTests.CreateConflicts (tests/JustAnotherGitGui.Tests/MergeEditorTests.cs:28), WindowTests.Block (tests/JustAnotherGitGui.Tests/MergeEditorTests.cs:18), WindowTests.Press (tests/JustAnotherGitGui.Tests/MergeEditorTests.cs:21), WindowTests.Idle (tests/JustAnotherGitGui.Tests/WindowTests.cs:1249)
+- Calls: WindowTests.CreateConflicts (tests/JustAnotherGitGui.Tests/MergeEditorTests.cs:28), WindowTests.Block (tests/JustAnotherGitGui.Tests/MergeEditorTests.cs:18), WindowTests.Press (tests/JustAnotherGitGui.Tests/MergeEditorTests.cs:21), WindowTests.Idle (tests/JustAnotherGitGui.Tests/WindowTests.cs:1594)
 
 #### method WindowTests.MergeEditorProtectsUnresolvedRangesAndRestoresThemWithKeyboardUndo
-- Location: tests/JustAnotherGitGui.Tests/MergeEditorTests.cs:174
+- Location: tests/JustAnotherGitGui.Tests/MergeEditorTests.cs:281
 - Namespace: JustAnotherGitGui.Tests
 - Anchor: public async Task MergeEditorProtectsUnresolvedRangesAndRestoresThemWithKeyboardUndo()
-- Calls: WindowTests.Block (tests/JustAnotherGitGui.Tests/MergeEditorTests.cs:18), WindowTests.Press (tests/JustAnotherGitGui.Tests/MergeEditorTests.cs:21), WindowTests.Capture (tests/JustAnotherGitGui.Tests/WindowTests.cs:1256)
+- Calls: WindowTests.Block (tests/JustAnotherGitGui.Tests/MergeEditorTests.cs:18), WindowTests.Press (tests/JustAnotherGitGui.Tests/MergeEditorTests.cs:21), WindowTests.Capture (tests/JustAnotherGitGui.Tests/WindowTests.cs:1601)
+
+#### method WindowTests.RefreshKeepsAnUnresolvedDraftAndRetiresExternallyResolvedEditors
+- Location: tests/JustAnotherGitGui.Tests/MergeEditorTests.cs:46
+- Namespace: JustAnotherGitGui.Tests
+- Anchor: public async Task RefreshKeepsAnUnresolvedDraftAndRetiresExternallyResolvedEditors()
+
+#### method WindowTests.FinalConflictUsesTheSelectedBlobEndingUnlessEdited
+- Location: tests/JustAnotherGitGui.Tests/MergeEditorTests.cs:197
+- Namespace: JustAnotherGitGui.Tests
+- Anchor: public async Task FinalConflictUsesTheSelectedBlobEndingUnlessEdited(string ours, string theirs,
+- Summary: Compares the visible result, saved file and staged blob after choosing a side or manually adding a final newline.
+- Tags: git merge, radbrytning, redigera
 
 ## tests/JustAnotherGitGui.Tests/RepeatDialog.cs
 
@@ -3961,43 +4483,57 @@
 - Tags: authorization, pull request, inloggning
 
 #### method GitHub.GitHub
-- Location: src/JustAnotherGitGui/Services/GitHub.cs:27
-- Namespace: JustAnotherGitGui.Services
-- Anchor: public GitHub(HttpClient? client = null) => this.client = client ?? DefaultClient;
-
-#### method GitHub.IsHttps
 - Location: src/JustAnotherGitGui/Services/GitHub.cs:29
 - Namespace: JustAnotherGitGui.Services
-- Anchor: public static bool IsHttps(string url) => Regex.IsMatch(url, @"^https://github\.com/[\w.-]+/[\w.-]+/?$", RegexOptions.IgnoreCase);
+- Anchor: public GitHub(HttpClient? client = null, Func<GitCli, string[], string, Task>? push = null)
+
+#### method GitHub.IsHttps
+- Location: src/JustAnotherGitGui/Services/GitHub.cs:35
+- Namespace: JustAnotherGitGui.Services
+- Anchor: public static bool IsHttps(string url) =>
+- Summary: Limits app token use in Git to valid HTTPS GitHub repository URLs.
+- Tags: credentials, token, säkerhet
+- Calls: GitHub.RepositoryName (src/JustAnotherGitGui/Services/GitHub.cs:48)
 
 #### method GitHub.Request
-- Location: src/JustAnotherGitGui/Services/GitHub.cs:31
+- Location: src/JustAnotherGitGui/Services/GitHub.cs:65
 - Namespace: JustAnotherGitGui.Services
 - Anchor: private async Task<JsonElement> Request(string url, CancellationToken ct, HttpContent? body = null, Account? account = null)
-- Called-by: GitHub.SignIn (src/JustAnotherGitGui/Services/GitHub.cs:46)
+- Called-by: GitHub.SignIn (src/JustAnotherGitGui/Services/GitHub.cs:80), GitHub.Repos (src/JustAnotherGitGui/Services/GitHub.cs:145), GitHub.Create (src/JustAnotherGitGui/Services/GitHub.cs:161), GitHub.PullRequest (src/JustAnotherGitGui/Services/GitHub.cs:179)
 
 #### method GitHub.SignIn
-- Location: src/JustAnotherGitGui/Services/GitHub.cs:46
+- Location: src/JustAnotherGitGui/Services/GitHub.cs:80
 - Namespace: JustAnotherGitGui.Services
 - Anchor: public async Task<Account> SignIn(Func<string, Task> prompt, CancellationToken ct)
 - Summary: Requests a device code, polls for authorization with expiry and backoff, then reads the GitHub login.
 - Tags: device code, inloggning, GitHub, engångskod
-- Calls: GitHub.Request (src/JustAnotherGitGui/Services/GitHub.cs:31)
+- Calls: GitHub.Request (src/JustAnotherGitGui/Services/GitHub.cs:65)
 
 #### method GitHub.Repos
-- Location: src/JustAnotherGitGui/Services/GitHub.cs:111
+- Location: src/JustAnotherGitGui/Services/GitHub.cs:145
 - Namespace: JustAnotherGitGui.Services
 - Anchor: public async Task<string[]> Repos(Account user, CancellationToken ct)
+- Summary: Reads all pages of accessible repositories and validates names for the private clone picker.
+- Tags: private, klona, pagination, privata repon
+- Calls: GitHub.Request (src/JustAnotherGitGui/Services/GitHub.cs:65), GitHub.ValidName (src/JustAnotherGitGui/Services/GitHub.cs:45)
 
 #### method GitHub.Create
-- Location: src/JustAnotherGitGui/Services/GitHub.cs:122
+- Location: src/JustAnotherGitGui/Services/GitHub.cs:161
 - Namespace: JustAnotherGitGui.Services
 - Anchor: public async Task<string> Create(Account user, string name, bool hidden, CancellationToken ct)
+- Summary: Creates a user or organization repository and checks remote visibility and URL before any upload.
+- Tags: publish, publicera, synlighet, privat
+- Calls: GitHub.PublishTarget (src/JustAnotherGitGui/Services/GitHub.cs:57), GitHub.Request (src/JustAnotherGitGui/Services/GitHub.cs:65)
+- Called-by: MainWindow.Publish (src/JustAnotherGitGui/Views/GitHubActions.cs:97)
 
 #### method GitHub.PullRequest
-- Location: src/JustAnotherGitGui/Services/GitHub.cs:129
+- Location: src/JustAnotherGitGui/Services/GitHub.cs:179
 - Namespace: JustAnotherGitGui.Services
 - Anchor: public async Task<string> PullRequest(Account? user, string origin, string branch, CancellationToken ct)
+- Summary: Finds an open PR for the origin branch or builds a comparison to its default branch.
+- Tags: PR, pull request, jämförelse, default branch
+- Calls: GitHub.RepositoryName (src/JustAnotherGitGui/Services/GitHub.cs:48), GitHub.Request (src/JustAnotherGitGui/Services/GitHub.cs:65)
+- Called-by: MainWindow.PullRequest (src/JustAnotherGitGui/Views/GitHubActions.cs:15)
 
 ### class CreateRepository
 - Location: src/JustAnotherGitGui/Services/GitHub.cs:14
@@ -4014,29 +4550,59 @@
 - Tags: native aot, credentials, nyckelring
 
 #### method GitHub.InvalidSignIn
-- Location: src/JustAnotherGitGui/Services/GitHub.cs:91
+- Location: src/JustAnotherGitGui/Services/GitHub.cs:125
 - Namespace: JustAnotherGitGui.Services
 - Anchor: private static InvalidDataException InvalidSignIn() => new("Invalid GitHub sign-in response. Try again.");
 
 #### method GitHub.Expired
-- Location: src/JustAnotherGitGui/Services/GitHub.cs:92
+- Location: src/JustAnotherGitGui/Services/GitHub.cs:126
 - Namespace: JustAnotherGitGui.Services
 - Anchor: private static TimeoutException Expired() => new("GitHub code expired. Request a new code.");
 
 #### method GitHub.SignInError
-- Location: src/JustAnotherGitGui/Services/GitHub.cs:93
+- Location: src/JustAnotherGitGui/Services/GitHub.cs:127
 - Namespace: JustAnotherGitGui.Services
 - Anchor: private static Exception SignInError(string error) => error switch
 
 #### method GitHub.Field
-- Location: src/JustAnotherGitGui/Services/GitHub.cs:102
+- Location: src/JustAnotherGitGui/Services/GitHub.cs:136
 - Namespace: JustAnotherGitGui.Services
 - Anchor: private static string Field(JsonElement data, string key) =>
 
 #### method GitHub.Seconds
-- Location: src/JustAnotherGitGui/Services/GitHub.cs:107
+- Location: src/JustAnotherGitGui/Services/GitHub.cs:141
 - Namespace: JustAnotherGitGui.Services
 - Anchor: private static int Seconds(JsonElement data, string key) =>
+
+#### method GitHub.ValidName
+- Location: src/JustAnotherGitGui/Services/GitHub.cs:45
+- Namespace: JustAnotherGitGui.Services
+- Anchor: private static bool ValidName(string name) =>
+- Called-by: GitHub.PublishTarget (src/JustAnotherGitGui/Services/GitHub.cs:57), GitHub.Repos (src/JustAnotherGitGui/Services/GitHub.cs:145)
+
+#### method GitHub.RepositoryName
+- Location: src/JustAnotherGitGui/Services/GitHub.cs:48
+- Namespace: JustAnotherGitGui.Services
+- Anchor: private static string? RepositoryName(string origin)
+- Called-by: GitHub.IsHttps (src/JustAnotherGitGui/Services/GitHub.cs:35), GitHub.PullRequest (src/JustAnotherGitGui/Services/GitHub.cs:179)
+
+#### method GitHub.PublishTarget
+- Location: src/JustAnotherGitGui/Services/GitHub.cs:57
+- Namespace: JustAnotherGitGui.Services
+- Anchor: public static string PublishTarget(Account user, string input)
+- Summary: Validates personal and organization publication destinations before initializing or committing a folder.
+- Tags: publish, organization, publicering, namn
+- Calls: GitHub.ValidName (src/JustAnotherGitGui/Services/GitHub.cs:45)
+- Called-by: GitHub.Create (src/JustAnotherGitGui/Services/GitHub.cs:161), MainWindow.Publish (src/JustAnotherGitGui/Views/GitHubActions.cs:97)
+
+#### method GitHub.GitToken
+- Location: src/JustAnotherGitGui/Services/GitHub.cs:38
+- Namespace: JustAnotherGitGui.Services
+- Anchor: public static async Task<string?> GitToken(Repository repo, Account? account, bool push = false)
+- Summary: Selects the signed-in account token according to the actual HTTPS fetch or push URL.
+- Tags: autentisering, konto, pushurl
+- Calls: Repository.HasOrigin (src/JustAnotherGitGui/Services/Branches.cs:148), Repository.Origin (src/JustAnotherGitGui/Services/Branches.cs:146), Repository.PushUrls (src/JustAnotherGitGui/Services/Branches.cs:147)
+- Called-by: MainWindow.Auth (src/JustAnotherGitGui/Views/RepositoryActions.cs:30)
 
 ## src/JustAnotherGitGui/App.axaml
 
@@ -4049,8 +4615,8 @@
 
 ### module DesktopProject
 - Location: src/JustAnotherGitGui/JustAnotherGitGui.csproj:1
-- Summary: Builds the .NET 10 desktop client and selects an up-to-date compiler for native publishing.
-- Tags: aot, publish, publicering
+- Summary: Builds the .NET 10 desktop client, sets the executable and Avalonia window icon and selects an up-to-date native compiler.
+- Tags: aot, publish, publicering, release, icon, ikon, Windows, Linux, dependencies, Native AOT
 
 ## src/JustAnotherGitGui/Styles/Workspace.axaml
 
@@ -4070,15 +4636,15 @@
 
 ### module WorkspaceLayout
 - Location: src/JustAnotherGitGui/Views/MainWindow.axaml:1
-- Summary: Hosts the welcome page and workspace, shared toolbar, file mode and expansion controls.
-- Tags: layout, arbetsyta, konflikt, avalonia, UI, history, toolbar, commit, context menu, högerklick, welcome, startsida, settings, inställningar, more actions, file tree, trädvy, ändrade filer
-- Calls: MainWindow.Settings (src/JustAnotherGitGui/Views/MainWindow.axaml.cs:314)
+- Summary: Hosts the welcome page, toolbar with Push count and worktree menu, filtered file lists, commit form and diff options.
+- Tags: layout, arbetsyta, konflikt, avalonia, UI, history, toolbar, commit, context menu, högerklick, welcome, startsida, settings, inställningar, more actions, file tree, trädvy, ändrade filer, unpublished commits, push, opushat, arbetskopia, filter, small screen
+- Calls: MainWindow.Settings (src/JustAnotherGitGui/Views/MainWindow.axaml.cs:318)
 
 ### module Welcome
 - Location: src/JustAnotherGitGui/Views/MainWindow.axaml:290
 - Summary: Shows the Git illustration, open and clone actions, folder drop target and inline errors.
 - Tags: start, empty state, startsida, välkomstsida, dra och släpp, GitHub, clone, file tree, trädvy, ändrade filer
-- Calls: MainWindow.OpenFolder (src/JustAnotherGitGui/Views/MainWindow.axaml.cs:199), MainWindow.Clone (src/JustAnotherGitGui/Views/RepositoryActions.cs:9), MainWindow.GitHubMenu (src/JustAnotherGitGui/Views/GitHubActions.cs:55)
+- Calls: MainWindow.OpenFolder (src/JustAnotherGitGui/Views/MainWindow.axaml.cs:200), MainWindow.Clone (src/JustAnotherGitGui/Views/RepositoryActions.cs:9), MainWindow.GitHubMenu (src/JustAnotherGitGui/Views/GitHubActions.cs:58)
 
 ## tests/JustAnotherGitGui.Tests/JustAnotherGitGui.Tests.csproj
 
@@ -4119,7 +4685,7 @@
 - Anchor: private Task MoveCommit(CommitInfo commit, Snapshot state) => VM.Use("Move commit", async repo =>
 - Summary: Shows the original commit and destination of the old branch before creating a new branch.
 - Tags: move commit, branch, preview, flytta, opushad
-- Calls: MainViewModel.Use (src/JustAnotherGitGui/ViewModels/MainViewModel.cs:265), Repository.MoveParent (src/JustAnotherGitGui/Services/Branches.cs:50), Repository.MoveCommitToNewBranch (src/JustAnotherGitGui/Services/Branches.cs:67), MainWindow.BranchDialog (src/JustAnotherGitGui/Views/CommitActions.cs:81), MainWindow.CommitSummary (src/JustAnotherGitGui/Views/CommitActions.cs:74)
+- Calls: MainViewModel.Use (src/JustAnotherGitGui/ViewModels/MainViewModel.cs:321), Repository.MoveParent (src/JustAnotherGitGui/Services/Branches.cs:61), Repository.MoveCommitToNewBranch (src/JustAnotherGitGui/Services/Branches.cs:78), MainWindow.BranchDialog (src/JustAnotherGitGui/Views/CommitActions.cs:81), MainWindow.CommitSummary (src/JustAnotherGitGui/Views/CommitActions.cs:74)
 - Called-by: MainWindow.CommitContext (src/JustAnotherGitGui/Views/CommitActions.cs:13), MainWindow.MoveLastCommit (src/JustAnotherGitGui/Views/CommitActions.cs:45), WindowTests.MoveFromHistoryKeepsTheDraftAndRefreshesBothBranches (tests/JustAnotherGitGui.Tests/CommitWindowTests.cs:152)
 
 #### method MainWindow.ConfirmMainCommit
@@ -4144,7 +4710,7 @@
 - Anchor: private async Task<(bool Confirmed, string? NewBranch)> BranchDialog(string title, string action, string? alternative,
 - Summary: Prompts for a new branch with an optional direct commit alternative and safe keyboard defaults.
 - Tags: branch, dialog, choice, name, input, ny gren
-- Calls: MainWindow.ActionDialog (src/JustAnotherGitGui/Views/MainWindow.axaml.cs:379)
+- Calls: MainWindow.ActionDialog (src/JustAnotherGitGui/Views/MainWindow.axaml.cs:415)
 - Called-by: MainWindow.MoveCommit (src/JustAnotherGitGui/Views/CommitActions.cs:50), MainWindow.ConfirmMainCommit (src/JustAnotherGitGui/Views/CommitActions.cs:63)
 
 ## tests/JustAnotherGitGui.Tests/CommitWindowTests.cs
@@ -4170,7 +4736,7 @@
 - Anchor: public async Task CommitWarningSupportsCancellationAndBothDestinations(string branch, bool direct)
 - Summary: Checks the saved preference, shortcut cancellation, button confirmation, staged contents and follow-up commits.
 - Tags: test, commit, main, master, cancel, branch, staged
-- Calls: MainViewModel.Commit (src/JustAnotherGitGui/ViewModels/MainViewModel.cs:271)
+- Calls: MainViewModel.Commit (src/JustAnotherGitGui/ViewModels/MainViewModel.cs:335)
 
 #### method WindowTests.CommitWarningKeepsAPendingMergeOnItsOwnBranch
 - Location: tests/JustAnotherGitGui.Tests/CommitWindowTests.cs:111
@@ -4178,7 +4744,7 @@
 - Anchor: public async Task CommitWarningKeepsAPendingMergeOnItsOwnBranch()
 - Summary: Verifies explicit merge completion without offering a branch switch.
 - Tags: test, merge, warning, commit, main
-- Calls: MainViewModel.Commit (src/JustAnotherGitGui/ViewModels/MainViewModel.cs:271)
+- Calls: MainViewModel.Commit (src/JustAnotherGitGui/ViewModels/MainViewModel.cs:335)
 
 ## src/JustAnotherGitGui/Views/WelcomeGraph.cs
 
@@ -4211,7 +4777,7 @@
 - Anchor: public async Task WelcomeOffersLocalCloneAndGitHubActionsOnlyBeforeOpening()
 - Summary: Checks welcome actions and shortcuts, verifies that Settings opens only through More actions, and checks status after opening.
 - Tags: welcome, clone, GitHub, Ctrl O, test, startsida, inställningar, settings, more actions
-- Calls: MainWindow.Shortcut (src/JustAnotherGitGui/Views/MainWindow.axaml.cs:153), MainWindow.Settings (src/JustAnotherGitGui/Views/MainWindow.axaml.cs:314)
+- Calls: MainWindow.Shortcut (src/JustAnotherGitGui/Views/MainWindow.axaml.cs:154), MainWindow.Settings (src/JustAnotherGitGui/Views/MainWindow.axaml.cs:318)
 
 #### method WindowTests.WelcomeAcceptsOneLocalFolderWithoutMovingOrImportingFiles
 - Location: tests/JustAnotherGitGui.Tests/WelcomeTests.cs:138
@@ -4219,7 +4785,7 @@
 - Anchor: public async Task WelcomeAcceptsOneLocalFolderWithoutMovingOrImportingFiles()
 - Summary: Exercises folder drag feedback, rejected file and multiple drops, error recovery and opening from a subfolder.
 - Tags: drag, drop, files, folder, test, startsida, dra, släpp
-- Calls: MainWindow.WelcomeDrop (src/JustAnotherGitGui/Views/MainWindow.axaml.cs:224), MainWindow.WelcomeDragOver (src/JustAnotherGitGui/Views/MainWindow.axaml.cs:215)
+- Calls: MainWindow.WelcomeDrop (src/JustAnotherGitGui/Views/MainWindow.axaml.cs:225), MainWindow.WelcomeDragOver (src/JustAnotherGitGui/Views/MainWindow.axaml.cs:216)
 
 #### method WindowTests.WelcomeClonesALocalRepositoryUsingTheKeyboard
 - Location: tests/JustAnotherGitGui.Tests/WelcomeTests.cs:95
@@ -4227,7 +4793,7 @@
 - Anchor: public async Task WelcomeClonesALocalRepositoryUsingTheKeyboard()
 - Summary: Confirms focus, replacing a proposed directory name and opening a fresh local clone through the start page shortcut.
 - Tags: test, clone, folder, keyboard, genväg, startsida, klona
-- Calls: MainWindow.Ask (src/JustAnotherGitGui/Views/MainWindow.axaml.cs:341), MainWindow.CloneInto (src/JustAnotherGitGui/Views/RepositoryActions.cs:15)
+- Calls: MainWindow.Ask (src/JustAnotherGitGui/Views/MainWindow.axaml.cs:375), MainWindow.CloneInto (src/JustAnotherGitGui/Views/RepositoryActions.cs:15)
 
 ## tests/JustAnotherGitGui.Tests/GitHubWindowTests.cs
 
@@ -4254,9 +4820,11 @@
 - Anchor: public async Task DeviceLoginClearsCodesAndSupportsSessionSignOut(string outcome)
 
 #### method WindowTests.PublishReviewsInitialCommitAndVisibility
-- Location: tests/JustAnotherGitGui.Tests/GitHubWindowTests.cs:300
+- Location: tests/JustAnotherGitGui.Tests/GitHubWindowTests.cs:437
 - Namespace: JustAnotherGitGui.Tests
-- Anchor: public async Task PublishReviewsInitialCommitAndVisibility(bool hidden, bool changeAfterReview)
+- Anchor: public async Task PublishReviewsInitialCommitAndVisibility(bool hidden, bool changeAfterReview, bool cleanHead)
+- Summary: Checks private and public visibility, clean HEAD, stale changes, ignored files, PR links and safe repository configuration.
+- Tags: GitHub, publish, publicering, PR
 
 ### class TestAccounts
 - Location: tests/JustAnotherGitGui.Tests/GitHubWindowTests.cs:15
@@ -4301,6 +4869,25 @@
 - Location: tests/JustAnotherGitGui.Tests/GitHubWindowTests.cs:204
 - Namespace: JustAnotherGitGui.Tests
 - Anchor: public async Task LoadSavedGitHubSignInCanRetryAfterMissingCredential()
+
+#### method WindowTests.PublishRejectsInvalidInputBeforeCreatingOrCommitting
+- Location: tests/JustAnotherGitGui.Tests/GitHubWindowTests.cs:390
+- Namespace: JustAnotherGitGui.Tests
+- Anchor: public async Task PublishRejectsInvalidInputBeforeCreatingOrCommitting(string name, string summary, bool origin, string error)
+
+#### method WindowTests.PullChecksTheDisplayedBranchAndCommit
+- Location: tests/JustAnotherGitGui.Tests/GitHubWindowTests.cs:299
+- Namespace: JustAnotherGitGui.Tests
+- Anchor: public async Task PullChecksTheDisplayedBranchAndCommit(bool switchBranch)
+- Summary: Exercises the toolbar after an external branch change or a new commit.
+- Tags: hämta, regression, inaktuell
+
+#### method WindowTests.PullRequestDistinguishesDetachedHeadFromLiteralBranchName
+- Location: tests/JustAnotherGitGui.Tests/GitHubWindowTests.cs:343
+- Namespace: JustAnotherGitGui.Tests
+- Anchor: public async Task PullRequestDistinguishesDetachedHeadFromLiteralBranchName(bool detached)
+- Summary: Ensures a real branch named (detached) can open a pull request while detached HEAD cannot.
+- Tags: frikopplad, gren, github
 
 ## src/JustAnotherGitGui/Views/FileList.axaml.cs
 
@@ -4434,24 +5021,29 @@
 - Anchor: public void CompactsCountsAndRestoresAfterFiltering()
 
 #### method FileTreeTests.FolderSkipsConflictsAndNestedRepositoriesAndReportsGitErrors
-- Location: tests/JustAnotherGitGui.Tests/FileTreeTests.cs:46
+- Location: tests/JustAnotherGitGui.Tests/FileTreeTests.cs:50
 - Namespace: JustAnotherGitGui.Tests
 - Anchor: public async Task FolderSkipsConflictsAndNestedRepositoriesAndReportsGitErrors()
 
 ### class WindowTests
-- Location: tests/JustAnotherGitGui.Tests/FileTreeTests.cs:83
+- Location: tests/JustAnotherGitGui.Tests/FileTreeTests.cs:87
 - Namespace: JustAnotherGitGui.Tests
 - Anchor: public sealed partial class WindowTests
 
 #### method WindowTests.FileTreeSelectionAndDoubleClick
-- Location: tests/JustAnotherGitGui.Tests/FileTreeTests.cs:88
+- Location: tests/JustAnotherGitGui.Tests/FileTreeTests.cs:92
 - Namespace: JustAnotherGitGui.Tests
 - Anchor: public async Task FileTreeSelectionAndDoubleClick(bool tree)
 
 #### method WindowTests.FileTreeWorkspaceAndHistory
-- Location: tests/JustAnotherGitGui.Tests/FileTreeTests.cs:132
+- Location: tests/JustAnotherGitGui.Tests/FileTreeTests.cs:188
 - Namespace: JustAnotherGitGui.Tests
 - Anchor: public async Task FileTreeWorkspaceAndHistory()
+
+#### method WindowTests.CompactListsLeaveBothSectionsAndCommitControlsAccessible
+- Location: tests/JustAnotherGitGui.Tests/FileTreeTests.cs:136
+- Namespace: JustAnotherGitGui.Tests
+- Anchor: public async Task CompactListsLeaveBothSectionsAndCommitControlsAccessible()
 
 ## src/JustAnotherGitGui/Views/HistoryView.axaml
 
@@ -4480,19 +5072,19 @@
 - Location: src/JustAnotherGitGui/Services/LinuxKeyring.cs:12
 - Namespace: JustAnotherGitGui.Services
 - Anchor: public static Task<string?> Load(string target, CancellationToken ct) =>
-- Called-by: AccountStore.Load (src/JustAnotherGitGui/Services/AccountStore.cs:19)
+- Called-by: AccountStore.Load (src/JustAnotherGitGui/Services/AccountStore.cs:17)
 
 #### method LinuxKeyring.Save
 - Location: src/JustAnotherGitGui/Services/LinuxKeyring.cs:22
 - Namespace: JustAnotherGitGui.Services
 - Anchor: public static Task Save(string target, string json, CancellationToken ct) =>
-- Called-by: AccountStore.Save (src/JustAnotherGitGui/Services/AccountStore.cs:34)
+- Called-by: AccountStore.Save (src/JustAnotherGitGui/Services/AccountStore.cs:32)
 
 #### method LinuxKeyring.Delete
 - Location: src/JustAnotherGitGui/Services/LinuxKeyring.cs:31
 - Namespace: JustAnotherGitGui.Services
 - Anchor: public static Task Delete(string target, CancellationToken ct) =>
-- Called-by: AccountStore.Delete (src/JustAnotherGitGui/Services/AccountStore.cs:42)
+- Called-by: AccountStore.Delete (src/JustAnotherGitGui/Services/AccountStore.cs:40)
 
 #### method LinuxKeyring.Check
 - Location: src/JustAnotherGitGui/Services/LinuxKeyring.cs:40
@@ -4558,3 +5150,1035 @@
 - Location: src/JustAnotherGitGui/Services/LinuxKeyring.cs:88
 - Namespace: JustAnotherGitGui.Services
 - Anchor: [DllImport("libgobject-2.0.so.0")] private static extern void g_object_unref(nint obj);
+
+## tests/JustAnotherGitGui.Tests/GitHubCloneTests.cs
+
+### class GitHubCloneEnvironment
+- Location: tests/JustAnotherGitGui.Tests/GitHubCloneTests.cs:15
+- Namespace: JustAnotherGitGui.Tests
+- Anchor: public sealed class GitHubCloneEnvironment;
+- Summary: Serializes tests that temporarily set the child Git configuration and allow only file transport.
+- Tags: integration, Git config, local remotes
+
+### class WindowTests
+- Location: tests/JustAnotherGitGui.Tests/GitHubCloneTests.cs:17
+- Namespace: JustAnotherGitGui.Tests
+- Anchor: public sealed partial class WindowTests
+- Summary: Runs private cloning and publishing with a headless client, fake GitHub and an isolated Git environment.
+- Tags: GitHub, kloning, publicera
+
+### class GitHubCloneTests
+- Location: tests/JustAnotherGitGui.Tests/GitHubCloneTests.cs:20
+- Namespace: JustAnotherGitGui.Tests
+- Anchor: public sealed class GitHubCloneTests : IDisposable
+- Summary: Routes GitHub URLs to local repositories and restores the original Git environment after each case.
+- Tags: private, clone, kloning, GitHub
+
+#### method GitHubCloneTests.PrivateCloneOpensOnlyTheSelectedRepository
+- Location: tests/JustAnotherGitGui.Tests/GitHubCloneTests.cs:137
+- Namespace: JustAnotherGitGui.Tests
+- Anchor: public async Task PrivateCloneOpensOnlyTheSelectedRepository(string? invalidName)
+- Summary: Checks selection, clone destination validation and opening the private checkout.
+- Tags: GitHub, clone, privat, klona
+
+#### method GitHubCloneTests.GitHubCloneTests
+- Location: tests/JustAnotherGitGui.Tests/GitHubCloneTests.cs:28
+- Namespace: JustAnotherGitGui.Tests
+- Anchor: public GitHubCloneTests()
+
+#### method GitHubCloneTests.Dispose
+- Location: tests/JustAnotherGitGui.Tests/GitHubCloneTests.cs:34
+- Namespace: JustAnotherGitGui.Tests
+- Anchor: public void Dispose()
+
+#### method GitHubCloneTests.GitAuthorizationHeaderOnlyMatchesGitHubHttps
+- Location: tests/JustAnotherGitGui.Tests/GitHubCloneTests.cs:62
+- Namespace: JustAnotherGitGui.Tests
+- Anchor: public async Task GitAuthorizationHeaderOnlyMatchesGitHubHttps()
+- Summary: Checks Git header scoping by URL, including HTTP, lookalike domains and unauthenticated commands.
+- Tags: credentials, token, git config
+
+#### method GitHubCloneTests.PublishNewFolderRequiresExplicitConfirmation
+- Location: tests/JustAnotherGitGui.Tests/GitHubCloneTests.cs:79
+- Namespace: JustAnotherGitGui.Tests
+- Anchor: public async Task PublishNewFolderRequiresExplicitConfirmation(bool confirm, bool conventional)
+- Summary: Verifies initialization, review, cancellation and confirmed publication to a simulated organization.
+- Tags: publish folder, publicera, avbryt
+
+#### method GitHubCloneTests.CloneRequiresANewDirectoryAndNeverFollowsDestinationLinks
+- Location: tests/JustAnotherGitGui.Tests/GitHubCloneTests.cs:42
+- Namespace: JustAnotherGitGui.Tests
+- Anchor: public async Task CloneRequiresANewDirectoryAndNeverFollowsDestinationLinks()
+- Summary: Rejects existing directories, symlink destinations and dangling links before clone.
+- Tags: symlänk, klona, katalog
+
+## tests/JustAnotherGitGui.Tests/TagSuggestionTests.cs
+
+### class TagSuggestionTests
+- Location: tests/JustAnotherGitGui.Tests/TagSuggestionTests.cs:10
+- Namespace: JustAnotherGitGui.Tests
+- Anchor: public sealed class TagSuggestionTests
+- Summary: Tests numeric release ranking, legacy versions, annotation dates, prefix handling and collision avoidance using Git.
+- Tags: semver, git tags
+
+#### method TagSuggestionTests.SuggestionDefaultsToFirstReleaseAndOrdersNumericVersions
+- Location: tests/JustAnotherGitGui.Tests/TagSuggestionTests.cs:13
+- Namespace: JustAnotherGitGui.Tests
+- Anchor: public async Task SuggestionDefaultsToFirstReleaseAndOrdersNumericVersions()
+
+#### method TagSuggestionTests.SuggestionUsesLatestTaggedCommitAndSkipsExistingNames
+- Location: tests/JustAnotherGitGui.Tests/TagSuggestionTests.cs:38
+- Namespace: JustAnotherGitGui.Tests
+- Anchor: public async Task SuggestionUsesLatestTaggedCommitAndSkipsExistingNames()
+
+### class WindowTests
+- Location: tests/JustAnotherGitGui.Tests/TagSuggestionTests.cs:62
+- Namespace: JustAnotherGitGui.Tests
+- Anchor: public sealed partial class WindowTests
+- Summary: Exercises the release tag form and protects against a branch or commit change while the form is open.
+- Tags: tagg, release, huvudgren
+
+#### method WindowTests.TagSuggestionRequiresExplicitSelectionAndConfirmation
+- Location: tests/JustAnotherGitGui.Tests/TagSuggestionTests.cs:105
+- Namespace: JustAnotherGitGui.Tests
+- Anchor: public async Task TagSuggestionRequiresExplicitSelectionAndConfirmation()
+- Summary: Checks cancellation, preserved text and explicit selection before confirming a new tag in the toolbar.
+- Tags: release, git tags, taggförslag
+
+#### method WindowTests.TagRequiresTheCommitShownInTheForm
+- Location: tests/JustAnotherGitGui.Tests/TagSuggestionTests.cs:65
+- Namespace: JustAnotherGitGui.Tests
+- Anchor: public async Task TagRequiresTheCommitShownInTheForm()
+
+## src/JustAnotherGitGui/Services/Worktrees.cs
+
+### class Checkout
+- Location: src/JustAnotherGitGui/Services/Worktrees.cs:6
+- Namespace: JustAnotherGitGui.Services
+- Anchor: public sealed record Checkout(string Path, string Root, string Key, string Branch, string Head, WorktreeInfo Info)
+- Summary: Summarizes checkout identity, changes, lock and removal blockers alongside task metadata.
+- Tags: worktrees, dirty, status, låst
+
+#### method Checkout.Matches
+- Location: src/JustAnotherGitGui/Services/Worktrees.cs:50
+- Namespace: JustAnotherGitGui.Services
+- Anchor: public bool Matches(string path) => Path.Equals(path, PathComparison);
+
+### class Repository
+- Location: src/JustAnotherGitGui/Services/Worktrees.cs:53
+- Namespace: JustAnotherGitGui.Services
+- Anchor: public sealed partial class Repository
+- Summary: Manages Git worktrees and reads per-file changes relative to a saved base or fork point.
+- Tags: worktrees, review, agent, granska
+
+#### method Repository.Worktrees
+- Location: src/JustAnotherGitGui/Services/Worktrees.cs:55
+- Namespace: JustAnotherGitGui.Services
+- Anchor: public async Task<List<Checkout>> Worktrees(Storage storage)
+- Summary: Loads each checkout after validating Git's effective folder and administrative directory and reports hidden operations or staged changes in missing worktrees.
+- Tags: worktrees, locked, missing, status, checkout, arbetskopior, saknad
+- Calls: Storage.WorktreeEntries (src/JustAnotherGitGui/Services/Storage.cs:84), Repository.CheckoutDirectory (src/JustAnotherGitGui/Services/Worktrees.cs:118), Repository.HasPendingOperation (src/JustAnotherGitGui/Services/Worktrees.cs:143), Repository.CountStagedPaths (src/JustAnotherGitGui/Services/Worktrees.cs:149)
+- Called-by: Repository.AddWorktree (src/JustAnotherGitGui/Services/Worktrees.cs:153), Repository.RemoveWorktree (src/JustAnotherGitGui/Services/Worktrees.cs:198), MainWindow.ManageWorktrees (src/JustAnotherGitGui/Views/WorktreeDialogs.cs:14)
+
+#### method Repository.AddWorktree
+- Location: src/JustAnotherGitGui/Services/Worktrees.cs:153
+- Namespace: JustAnotherGitGui.Services
+- Anchor: public async Task<Checkout> AddWorktree(string directory, string branch, Storage storage, string? baseBranch = null)
+- Summary: Creates a branch at a selected commit or reuses a free branch, then records the base and start time.
+- Tags: worktrees, branch, checkout, skapa
+- Calls: Repository.Worktrees (src/JustAnotherGitGui/Services/Worktrees.cs:55), Repository.SaveCheckoutMetadata (src/JustAnotherGitGui/Services/Worktrees.cs:254)
+- Called-by: MainWindow.NewWorktree (src/JustAnotherGitGui/Views/WorktreeDialogs.cs:97)
+
+#### method Repository.RemoveWorktree
+- Location: src/JustAnotherGitGui/Services/Worktrees.cs:198
+- Namespace: JustAnotherGitGui.Services
+- Anchor: public async Task RemoveWorktree(Checkout tree, Storage storage)
+- Summary: Checks the confirmed checkout, retained commits, index flags, physical files and pending operations before removing the checkout without force.
+- Tags: worktrees, remove, dirty, ta bort, R1, remove checkout, borttagning, dataförlust
+- Calls: Repository.Worktrees (src/JustAnotherGitGui/Services/Worktrees.cs:55), Repository.SaveCheckoutMetadata (src/JustAnotherGitGui/Services/Worktrees.cs:254), Repository.CheckWorktreeFiles (src/JustAnotherGitGui/Services/Worktrees.cs:228), Repository.CountStagedPaths (src/JustAnotherGitGui/Services/Worktrees.cs:149), Repository.HasPendingOperation (src/JustAnotherGitGui/Services/Worktrees.cs:143)
+- Called-by: MainWindow.ManageWorktrees (src/JustAnotherGitGui/Views/WorktreeDialogs.cs:14)
+
+#### method Repository.IsCommitId
+- Location: src/JustAnotherGitGui/Services/Worktrees.cs:264
+- Namespace: JustAnotherGitGui.Services
+- Anchor: private static bool IsCommitId(string value) => Regex.IsMatch(value, @"\A[a-f0-9]{40}(?:[a-f0-9]{24})?\z");
+
+#### method Repository.ReviewBase
+- Location: src/JustAnotherGitGui/Services/Worktrees.cs:266
+- Namespace: JustAnotherGitGui.Services
+- Anchor: public async Task<string> ReviewBase(Checkout tree)
+- Summary: Uses a valid recorded commit or computes the common ancestor with the main checkout.
+- Tags: worktree, fork, merge-base
+- Called-by: MainWindow.ReviewWorktree (src/JustAnotherGitGui/Views/WorktreeDialogs.cs:189)
+
+#### method Repository.ReviewFiles
+- Location: src/JustAnotherGitGui/Services/Worktrees.cs:283
+- Namespace: JustAnotherGitGui.Services
+- Anchor: public async Task<string[]> ReviewFiles(string start)
+- Summary: Lists tracked and untracked paths changed since the review base, excluding ignored files.
+- Tags: worktree, changes, diff, granskning
+- Called-by: MainWindow.ReviewWorktree (src/JustAnotherGitGui/Views/WorktreeDialogs.cs:189)
+
+#### method Repository.ReviewLineCounts
+- Location: src/JustAnotherGitGui/Services/Worktrees.cs:291
+- Namespace: JustAnotherGitGui.Services
+- Anchor: public async Task<(long Added, long Removed)> ReviewLineCounts(string start)
+- Summary: Sums Git line deltas for tracked and new text files on demand without editing the index.
+- Tags: worktree, numstat, additions, deletions
+- Called-by: WorktreeReview.CountLines (src/JustAnotherGitGui/Views/WorktreeReview.axaml.cs:60)
+
+#### method Repository.ReviewDiff
+- Location: src/JustAnotherGitGui/Services/Worktrees.cs:318
+- Namespace: JustAnotherGitGui.Services
+- Anchor: public async Task<string> ReviewDiff(string start, string file, bool preview = false)
+- Summary: Combines a tracked deletion with a new untracked file at the same path and excludes descendant diffs.
+- Tags: worktree, diff, preview, granska, review, untracked, granskning
+- Called-by: WorktreeReview.LoadFile (src/JustAnotherGitGui/Views/WorktreeReview.axaml.cs:35)
+
+#### method Repository.SaveCheckoutMetadata
+- Location: src/JustAnotherGitGui/Services/Worktrees.cs:254
+- Namespace: JustAnotherGitGui.Services
+- Anchor: private static void SaveCheckoutMetadata(Storage storage, Checkout tree, WorktreeInfo? created)
+- Summary: Reports successful Git changes separately if creating or clearing task metadata fails.
+- Tags: worktree, metadata, recovery
+- Calls: Storage.SaveInfo (src/JustAnotherGitGui/Services/Storage.cs:92)
+- Called-by: Repository.AddWorktree (src/JustAnotherGitGui/Services/Worktrees.cs:153), Repository.RemoveWorktree (src/JustAnotherGitGui/Services/Worktrees.cs:198)
+
+#### method Repository.CheckoutDirectory
+- Location: src/JustAnotherGitGui/Services/Worktrees.cs:118
+- Namespace: JustAnotherGitGui.Services
+- Anchor: private static async Task<string> CheckoutDirectory(GitCli other, string common, bool main)
+- Summary: Checks the effective working tree and the identity of its main or linked Git directory before reading metadata.
+- Tags: gitdir, core.worktree, checkout identity, arbetskatalog
+- Calls: Repository.PointsToCheckout (src/JustAnotherGitGui/Services/Worktrees.cs:130)
+- Called-by: Repository.Worktrees (src/JustAnotherGitGui/Services/Worktrees.cs:55)
+
+#### method Repository.PointsToCheckout
+- Location: src/JustAnotherGitGui/Services/Worktrees.cs:130
+- Namespace: JustAnotherGitGui.Services
+- Anchor: private static bool PointsToCheckout(string admin, string path)
+- Summary: Verifies the backlink from a linked Git directory to the listed checkout, including relative gitdir paths.
+- Tags: symlink, föräldralänk, gitdir
+- Called-by: Repository.CheckoutDirectory (src/JustAnotherGitGui/Services/Worktrees.cs:118)
+
+#### method Repository.MissingWorktreeDirectory
+- Location: src/JustAnotherGitGui/Services/Worktrees.cs:138
+- Namespace: JustAnotherGitGui.Services
+- Anchor: private static string MissingWorktreeDirectory(string common, string path) =>
+- Summary: Locates the unique per-worktree directory when the checkout has moved or is unavailable.
+- Tags: gitdir, missing checkout
+
+#### method Repository.HasPendingOperation
+- Location: src/JustAnotherGitGui/Services/Worktrees.cs:143
+- Namespace: JustAnotherGitGui.Services
+- Anchor: private static bool HasPendingOperation(string admin) =>
+- Summary: Checks per-worktree merge, autostash, rebase, bisect, sequencer and Git lock markers.
+- Tags: MERGE_AUTOSTASH, bisect, rebase, pågående operation
+- Called-by: Repository.Worktrees (src/JustAnotherGitGui/Services/Worktrees.cs:55), Repository.RemoveWorktree (src/JustAnotherGitGui/Services/Worktrees.cs:198)
+
+#### method Repository.CheckWorktreeFiles
+- Location: src/JustAnotherGitGui/Services/Worktrees.cs:228
+- Namespace: JustAnotherGitGui.Services
+- Anchor: private void CheckWorktreeFiles(string root, HashSet<string> tracked)
+- Summary: Compares physical paths with the index using exact case, blocks nested Git data and skips traversing symlinks and junctions.
+- Tags: nested repository, core.ignorecase, ignorerade filer
+- Called-by: Repository.RemoveWorktree (src/JustAnotherGitGui/Services/Worktrees.cs:198)
+
+#### method Repository.SaveWorktreeInfo
+- Location: src/JustAnotherGitGui/Services/Worktrees.cs:188
+- Namespace: JustAnotherGitGui.Services
+- Anchor: public async Task SaveWorktreeInfo(Checkout tree, Storage storage, WorktreeInfo? info)
+- Summary: Rechecks the checkout identity after editing and saves only against the metadata the dialog originally showed.
+- Tags: metadata, task, agent, anteckningar
+- Calls: Storage.SaveInfo (src/JustAnotherGitGui/Services/Storage.cs:92)
+- Called-by: MainWindow.EditWorktree (src/JustAnotherGitGui/Views/WorktreeDialogs.cs:143)
+
+#### method Repository.CountStagedPaths
+- Location: src/JustAnotherGitGui/Services/Worktrees.cs:149
+- Namespace: JustAnotherGitGui.Services
+- Anchor: private async Task<int> CountStagedPaths(string admin) =>
+- Summary: Checks the per-worktree index for staged changes without requiring the working directory to exist.
+- Tags: index, missing, stagad
+- Called-by: Repository.Worktrees (src/JustAnotherGitGui/Services/Worktrees.cs:55), Repository.RemoveWorktree (src/JustAnotherGitGui/Services/Worktrees.cs:198)
+
+## src/JustAnotherGitGui/Views/WorktreeReview.axaml.cs
+
+### class WorktreeReview
+- Location: src/JustAnotherGitGui/Views/WorktreeReview.axaml.cs:9
+- Namespace: JustAnotherGitGui.Views
+- Anchor: public partial class WorktreeReview : UserControl
+- Summary: Displays the changed file list, virtualized unified diff and optional line totals for a selected worktree.
+- Tags: worktree, review, diff, granskning
+
+#### method WorktreeReview.WorktreeReview
+- Location: src/JustAnotherGitGui/Views/WorktreeReview.axaml.cs:16
+- Namespace: JustAnotherGitGui.Views
+- Anchor: public WorktreeReview()
+
+#### method WorktreeReview.ShowFiles
+- Location: src/JustAnotherGitGui/Views/WorktreeReview.axaml.cs:23
+- Namespace: JustAnotherGitGui.Views
+- Anchor: public void ShowFiles(string path, string basis, string[] files, CancellationToken ct)
+- Called-by: MainWindow.ReviewWorktree (src/JustAnotherGitGui/Views/WorktreeDialogs.cs:189)
+
+#### method WorktreeReview.LoadFile
+- Location: src/JustAnotherGitGui/Views/WorktreeReview.axaml.cs:35
+- Namespace: JustAnotherGitGui.Views
+- Anchor: private async Task LoadFile()
+- Summary: Replaces stale file requests with a bounded preview for the latest selection.
+- Tags: worktree, preview, cancellation
+- Calls: Repository.ReviewDiff (src/JustAnotherGitGui/Services/Worktrees.cs:318)
+
+#### method WorktreeReview.CountLines
+- Location: src/JustAnotherGitGui/Views/WorktreeReview.axaml.cs:60
+- Namespace: JustAnotherGitGui.Views
+- Anchor: private async void CountLines(object? sender, RoutedEventArgs e)
+- Summary: Shows aggregate additions and deletions when requested in the review dialog.
+- Tags: worktree, numstat
+- Calls: Repository.ReviewLineCounts (src/JustAnotherGitGui/Services/Worktrees.cs:291)
+
+## src/JustAnotherGitGui/Views/WorktreeDialogs.cs
+
+### class MainWindow
+- Location: src/JustAnotherGitGui/Views/WorktreeDialogs.cs:12
+- Namespace: JustAnotherGitGui.Views
+- Anchor: public partial class MainWindow
+- Summary: Hosts worktree management, task editing and review in modal dialogs.
+- Tags: worktree, agent, metadata, arbetskopia
+
+#### method MainWindow.ManageWorktrees
+- Location: src/JustAnotherGitGui/Views/WorktreeDialogs.cs:14
+- Namespace: JustAnotherGitGui.Views
+- Anchor: private async Task ManageWorktrees(CancellationToken ct)
+- Summary: Shows each checkout's branch, task and state and guards removal of checked-out or open tabs.
+- Tags: worktrees, agents, dialog
+- Calls: Repository.Worktrees (src/JustAnotherGitGui/Services/Worktrees.cs:55), Repository.RemoveWorktree (src/JustAnotherGitGui/Services/Worktrees.cs:198)
+- Called-by: MainWindow.Worktrees (src/JustAnotherGitGui/Views/RepositoryActions.cs:52)
+
+#### method MainWindow.WorktreeAction
+- Location: src/JustAnotherGitGui/Views/WorktreeDialogs.cs:67
+- Namespace: JustAnotherGitGui.Views
+- Anchor: private static Button WorktreeAction(string label)
+
+#### method MainWindow.CheckoutRow
+- Location: src/JustAnotherGitGui/Views/WorktreeDialogs.cs:74
+- Namespace: JustAnotherGitGui.Views
+- Anchor: private static Control CheckoutRow(Checkout tree)
+- Summary: Distinguishes detached HEAD from a literal branch name and identifies ongoing operations in the list.
+- Tags: worktree, detached, branch
+
+#### method MainWindow.NewWorktree
+- Location: src/JustAnotherGitGui/Views/WorktreeDialogs.cs:97
+- Namespace: JustAnotherGitGui.Views
+- Anchor: private async Task<Checkout?> NewWorktree(Repository repo)
+- Summary: Suggests a checkout folder for a branch and lets the user choose a local base.
+- Tags: worktree, branch, new, skapa
+- Calls: Repository.AddWorktree (src/JustAnotherGitGui/Services/Worktrees.cs:153)
+
+#### method MainWindow.ReviewLabel
+- Location: src/JustAnotherGitGui/Views/WorktreeDialogs.cs:136
+- Namespace: JustAnotherGitGui.Views
+- Anchor: private static string ReviewLabel(string value) => char.ToUpperInvariant(value[0]) + value[1..].Replace('_', ' ');
+
+#### method MainWindow.EditWorktree
+- Location: src/JustAnotherGitGui/Views/WorktreeDialogs.cs:143
+- Namespace: JustAnotherGitGui.Views
+- Anchor: private async Task EditWorktree(Repository repo, Checkout tree)
+- Summary: Edits task, agent, notes and review or test states with byte limits and rechecks the selected checkout before saving or clearing metadata.
+- Tags: worktree, metadata, notes, uppgift, worktrees, redigera
+- Calls: Storage.SaveInfo (src/JustAnotherGitGui/Services/Storage.cs:92), Repository.SaveWorktreeInfo (src/JustAnotherGitGui/Services/Worktrees.cs:188)
+
+#### method MainWindow.ReviewWorktree
+- Location: src/JustAnotherGitGui/Views/WorktreeDialogs.cs:189
+- Namespace: JustAnotherGitGui.Views
+- Anchor: private async Task ReviewWorktree(Checkout tree, CancellationToken ct)
+- Summary: Builds the file review dialog and cancels outstanding reads when it closes.
+- Tags: worktree, diff, granska
+- Calls: Repository.ReviewBase (src/JustAnotherGitGui/Services/Worktrees.cs:266), Repository.ReviewFiles (src/JustAnotherGitGui/Services/Worktrees.cs:283), WorktreeReview.ShowFiles (src/JustAnotherGitGui/Views/WorktreeReview.axaml.cs:23)
+
+#### method MainWindow.TaskField
+- Location: src/JustAnotherGitGui/Views/WorktreeDialogs.cs:138
+- Namespace: JustAnotherGitGui.Views
+- Anchor: private static DockPanel TaskField(string name, TextBox input) => new()
+
+## tests/JustAnotherGitGui.Tests/RegressionTests.cs
+
+### class RegressionTests
+- Location: tests/JustAnotherGitGui.Tests/RegressionTests.cs:11
+- Namespace: JustAnotherGitGui.Tests
+- Anchor: public sealed class RegressionTests : IDisposable
+- Summary: Exercises archived edge cases for Git status, history, tag rollback, non-UTF-8 data, symlinks, cleanup, conflict output and diff alignment.
+- Tags: migration, git, t16
+
+#### method RegressionTests.Dispose
+- Location: tests/JustAnotherGitGui.Tests/RegressionTests.cs:16
+- Namespace: JustAnotherGitGui.Tests
+- Anchor: public void Dispose() => box.Dispose();
+
+#### method RegressionTests.StageAllTracksAddEditAndDeleteAndHistoryReportsTheDeletion
+- Location: tests/JustAnotherGitGui.Tests/RegressionTests.cs:19
+- Namespace: JustAnotherGitGui.Tests
+- Anchor: public async Task StageAllTracksAddEditAndDeleteAndHistoryReportsTheDeletion()
+
+#### method RegressionTests.DiffDisplaysNonUtf8TextAndDiscardChecksTheSelectedFileKind
+- Location: tests/JustAnotherGitGui.Tests/RegressionTests.cs:54
+- Namespace: JustAnotherGitGui.Tests
+- Anchor: public async Task DiffDisplaysNonUtf8TextAndDiscardChecksTheSelectedFileKind()
+
+#### method RegressionTests.StagingThroughALinkPreservesTheIndexAndStagingALinkReportsTypeChange
+- Location: tests/JustAnotherGitGui.Tests/RegressionTests.cs:102
+- Namespace: JustAnotherGitGui.Tests
+- Anchor: public async Task StagingThroughALinkPreservesTheIndexAndStagingALinkReportsTypeChange()
+
+#### method RegressionTests.DetachedHeadRejectsUndoAndTagsAndAnEmptyReleaseNameIsInvalid
+- Location: tests/JustAnotherGitGui.Tests/RegressionTests.cs:123
+- Namespace: JustAnotherGitGui.Tests
+- Anchor: public async Task DetachedHeadRejectsUndoAndTagsAndAnEmptyReleaseNameIsInvalid()
+
+#### method RegressionTests.RejectedPushReportsRollbackFailureAndProtectsTheReplacementTag
+- Location: tests/JustAnotherGitGui.Tests/RegressionTests.cs:137
+- Namespace: JustAnotherGitGui.Tests
+- Anchor: public async Task RejectedPushReportsRollbackFailureAndProtectsTheReplacementTag()
+- Summary: Uses a pre-push hook to replace a local tag and verifies the aggregate error and preservation of the newer tag.
+- Tags: git refs, race, git tag
+
+#### method RegressionTests.ConflictsKeepBlankLinesAndAllowExplicitlyEmptyResults
+- Location: tests/JustAnotherGitGui.Tests/RegressionTests.cs:158
+- Namespace: JustAnotherGitGui.Tests
+- Anchor: public void ConflictsKeepBlankLinesAndAllowExplicitlyEmptyResults()
+
+#### method RegressionTests.LargeConflictsKeepBothSourcesWithoutQuadraticAlignment
+- Location: tests/JustAnotherGitGui.Tests/RegressionTests.cs:179
+- Namespace: JustAnotherGitGui.Tests
+- Anchor: public void LargeConflictsKeepBothSourcesWithoutQuadraticAlignment()
+
+#### method RegressionTests.ResetReportsTheFileThatCouldNotBeCleaned
+- Location: tests/JustAnotherGitGui.Tests/RegressionTests.cs:76
+- Namespace: JustAnotherGitGui.Tests
+- Anchor: public async Task ResetReportsTheFileThatCouldNotBeCleaned()
+
+#### method RegressionTests.AdjacentPatchReplacementsStaySeparateAndHeadersResetLineNumbers
+- Location: tests/JustAnotherGitGui.Tests/RegressionTests.cs:190
+- Namespace: JustAnotherGitGui.Tests
+- Anchor: public void AdjacentPatchReplacementsStaySeparateAndHeadersResetLineNumbers()
+
+### class WindowTests
+- Location: tests/JustAnotherGitGui.Tests/RegressionTests.cs:203
+- Namespace: JustAnotherGitGui.Tests
+- Anchor: public sealed partial class WindowTests
+
+#### method WindowTests.SettingsAcceptDistinctScopesAndRejectInvalidInputWithoutSaving
+- Location: tests/JustAnotherGitGui.Tests/RegressionTests.cs:206
+- Namespace: JustAnotherGitGui.Tests
+- Anchor: public async Task SettingsAcceptDistinctScopesAndRejectInvalidInputWithoutSaving()
+- Summary: Verifies plain prefixes, trimmed unique custom scopes and rejection of an invalid settings edit without persisting it.
+- Tags: conventional commits, preferences, inställningar
+
+## tests/JustAnotherGitGui.Tests/WorktreeTests.cs
+
+### class WorktreeTests
+- Location: tests/JustAnotherGitGui.Tests/WorktreeTests.cs:7
+- Namespace: JustAnotherGitGui.Tests
+- Anchor: public sealed class WorktreeTests : IDisposable
+- Summary: Exercises checkout lifecycle, operation and file protection, concurrent metadata saves and read-only review in temporary repositories.
+- Tags: worktree, tests, metadata, regression, R1, borttagning, review
+
+#### method WorktreeTests.Dispose
+- Location: tests/JustAnotherGitGui.Tests/WorktreeTests.cs:13
+- Namespace: JustAnotherGitGui.Tests
+- Anchor: public void Dispose() => box.Dispose();
+
+#### method WorktreeTests.Start
+- Location: tests/JustAnotherGitGui.Tests/WorktreeTests.cs:15
+- Namespace: JustAnotherGitGui.Tests
+- Anchor: private async Task<string> Start()
+
+#### method WorktreeTests.Add
+- Location: tests/JustAnotherGitGui.Tests/WorktreeTests.cs:25
+- Namespace: JustAnotherGitGui.Tests
+- Anchor: private Task<Checkout> Add() => Repo.AddWorktree(Linked, "feature/task", Store);
+
+#### method WorktreeTests.Listed
+- Location: tests/JustAnotherGitGui.Tests/WorktreeTests.cs:26
+- Namespace: JustAnotherGitGui.Tests
+- Anchor: private async Task<Checkout> Listed() => (await Repo.Worktrees(Store)).Single(t => t.Path == Linked);
+
+#### method WorktreeTests.AddFromChosenBranchReuseFreeBranchAndOpenFromLinkedCheckout
+- Location: tests/JustAnotherGitGui.Tests/WorktreeTests.cs:29
+- Namespace: JustAnotherGitGui.Tests
+- Anchor: public async Task AddFromChosenBranchReuseFreeBranchAndOpenFromLinkedCheckout()
+
+#### method WorktreeTests.RejectBusyAndInvalidBranchesDuplicateNamesAndOccupiedPaths
+- Location: tests/JustAnotherGitGui.Tests/WorktreeTests.cs:71
+- Namespace: JustAnotherGitGui.Tests
+- Anchor: public async Task RejectBusyAndInvalidBranchesDuplicateNamesAndOccupiedPaths()
+
+#### method WorktreeTests.RemovalRechecksContentAndLocksAfterConfirmation
+- Location: tests/JustAnotherGitGui.Tests/WorktreeTests.cs:101
+- Namespace: JustAnotherGitGui.Tests
+- Anchor: public async Task RemovalRechecksContentAndLocksAfterConfirmation(string state)
+
+#### method WorktreeTests.MixedStateShowsEveryNonzeroCount
+- Location: tests/JustAnotherGitGui.Tests/WorktreeTests.cs:306
+- Namespace: JustAnotherGitGui.Tests
+- Anchor: public async Task MixedStateShowsEveryNonzeroCount()
+
+#### method WorktreeTests.RemovalProtectsHiddenLocalEdits
+- Location: tests/JustAnotherGitGui.Tests/WorktreeTests.cs:324
+- Namespace: JustAnotherGitGui.Tests
+- Anchor: public async Task RemovalProtectsHiddenLocalEdits(string flag)
+
+#### method WorktreeTests.LinkTargetsAreNeverRemoved
+- Location: tests/JustAnotherGitGui.Tests/WorktreeTests.cs:337
+- Namespace: JustAnotherGitGui.Tests
+- Anchor: public async Task LinkTargetsAreNeverRemoved()
+
+#### method WorktreeTests.MissingWorktreeCanBeRemovedOnlyWhileAbsent
+- Location: tests/JustAnotherGitGui.Tests/WorktreeTests.cs:354
+- Namespace: JustAnotherGitGui.Tests
+- Anchor: public async Task MissingWorktreeCanBeRemovedOnlyWhileAbsent()
+
+#### method WorktreeTests.ChangedTipMetadataOrDetachedCommitBlocksRemoval
+- Location: tests/JustAnotherGitGui.Tests/WorktreeTests.cs:377
+- Namespace: JustAnotherGitGui.Tests
+- Anchor: public async Task ChangedTipMetadataOrDetachedCommitBlocksRemoval()
+
+#### method WorktreeTests.MetadataKeysLimitsReviewStatesAndClearingStayIndependent
+- Location: tests/JustAnotherGitGui.Tests/WorktreeTests.cs:449
+- Namespace: JustAnotherGitGui.Tests
+- Anchor: public async Task MetadataKeysLimitsReviewStatesAndClearingStayIndependent()
+
+#### method WorktreeTests.MetadataFromNewerVersionsKeepsNotesAndDefaultsUnknownStates
+- Location: tests/JustAnotherGitGui.Tests/WorktreeTests.cs:498
+- Namespace: JustAnotherGitGui.Tests
+- Anchor: public void MetadataFromNewerVersionsKeepsNotesAndDefaultsUnknownStates()
+
+#### method WorktreeTests.ReviewUsesRecordedBaseOrForkAndReportsMissingCommits
+- Location: tests/JustAnotherGitGui.Tests/WorktreeTests.cs:514
+- Namespace: JustAnotherGitGui.Tests
+- Anchor: public async Task ReviewUsesRecordedBaseOrForkAndReportsMissingCommits()
+
+#### method WorktreeTests.ReviewShowsFullChangesExactPathsBinaryAndUntrackedWithoutTouchingTheIndex
+- Location: tests/JustAnotherGitGui.Tests/WorktreeTests.cs:564
+- Namespace: JustAnotherGitGui.Tests
+- Anchor: public async Task ReviewShowsFullChangesExactPathsBinaryAndUntrackedWithoutTouchingTheIndex()
+
+#### method WorktreeTests.ReusingAnExternallyRemovedCheckoutKeepsExistingMetadataAndReportsCreation
+- Location: tests/JustAnotherGitGui.Tests/WorktreeTests.cs:400
+- Namespace: JustAnotherGitGui.Tests
+- Anchor: public async Task ReusingAnExternallyRemovedCheckoutKeepsExistingMetadataAndReportsCreation()
+
+#### method WorktreeTests.RemovalReportsGitSuccessIfMetadataCannotBeWritten
+- Location: tests/JustAnotherGitGui.Tests/WorktreeTests.cs:415
+- Namespace: JustAnotherGitGui.Tests
+- Anchor: public async Task RemovalReportsGitSuccessIfMetadataCannotBeWritten()
+
+#### method WorktreeTests.MetadataKeepsAnySingleNonDefaultFieldAndDropsAnEmptyEntry
+- Location: tests/JustAnotherGitGui.Tests/WorktreeTests.cs:480
+- Namespace: JustAnotherGitGui.Tests
+- Anchor: public void MetadataKeepsAnySingleNonDefaultFieldAndDropsAnEmptyEntry()
+
+#### method WorktreeTests.RemovalProtectsNestedGitHistoryEvenWhenFilesMatch
+- Location: tests/JustAnotherGitGui.Tests/WorktreeTests.cs:140
+- Namespace: JustAnotherGitGui.Tests
+- Anchor: public async Task RemovalProtectsNestedGitHistoryEvenWhenFilesMatch()
+
+#### method WorktreeTests.RemovalProtectsPendingMergeAutostash
+- Location: tests/JustAnotherGitGui.Tests/WorktreeTests.cs:159
+- Namespace: JustAnotherGitGui.Tests
+- Anchor: public async Task RemovalProtectsPendingMergeAutostash()
+
+#### method WorktreeTests.MissingWorktreeKeepsAnActiveBisect
+- Location: tests/JustAnotherGitGui.Tests/WorktreeTests.cs:177
+- Namespace: JustAnotherGitGui.Tests
+- Anchor: public async Task MissingWorktreeKeepsAnActiveBisect()
+
+#### method WorktreeTests.RemovalProtectsIndexWhenDirectoryMovedOutsideGit
+- Location: tests/JustAnotherGitGui.Tests/WorktreeTests.cs:191
+- Namespace: JustAnotherGitGui.Tests
+- Anchor: public async Task RemovalProtectsIndexWhenDirectoryMovedOutsideGit()
+
+#### method WorktreeTests.RemovalChecksPhysicalWorktreeEvenWithCoreWorktreeOverride
+- Location: tests/JustAnotherGitGui.Tests/WorktreeTests.cs:210
+- Namespace: JustAnotherGitGui.Tests
+- Anchor: public async Task RemovalChecksPhysicalWorktreeEvenWithCoreWorktreeOverride()
+
+#### method WorktreeTests.RemovalProtectsDistinctLocalFileOnCaseSensitiveFileSystem
+- Location: tests/JustAnotherGitGui.Tests/WorktreeTests.cs:224
+- Namespace: JustAnotherGitGui.Tests
+- Anchor: public async Task RemovalProtectsDistinctLocalFileOnCaseSensitiveFileSystem()
+
+#### method WorktreeTests.EmptyCheckoutWithEmptyDirectoriesCanBeRemoved
+- Location: tests/JustAnotherGitGui.Tests/WorktreeTests.cs:238
+- Namespace: JustAnotherGitGui.Tests
+- Anchor: public async Task EmptyCheckoutWithEmptyDirectoriesCanBeRemoved()
+
+#### method WorktreeTests.RemovalDoesNotTraverseTrackedDirectoryLinks
+- Location: tests/JustAnotherGitGui.Tests/WorktreeTests.cs:250
+- Namespace: JustAnotherGitGui.Tests
+- Anchor: public async Task RemovalDoesNotTraverseTrackedDirectoryLinks()
+
+#### method WorktreeTests.ParentSymlinkCannotBorrowAnotherCheckoutsMetadata
+- Location: tests/JustAnotherGitGui.Tests/WorktreeTests.cs:267
+- Namespace: JustAnotherGitGui.Tests
+- Anchor: public async Task ParentSymlinkCannotBorrowAnotherCheckoutsMetadata()
+- Summary: Replaces a parent directory with a link to another checkout and verifies that metadata and removal stay isolated.
+- Tags: symlink, identitet
+
+#### method WorktreeTests.DetachedHeadAndLiteralBranchNameRemainDistinct
+- Location: tests/JustAnotherGitGui.Tests/WorktreeTests.cs:293
+- Namespace: JustAnotherGitGui.Tests
+- Anchor: public async Task DetachedHeadAndLiteralBranchNameRemainDistinct()
+
+#### method WorktreeTests.ConcurrentMetadataSavesKeepEveryCheckout
+- Location: tests/JustAnotherGitGui.Tests/WorktreeTests.cs:433
+- Namespace: JustAnotherGitGui.Tests
+- Anchor: public async Task ConcurrentMetadataSavesKeepEveryCheckout()
+- Summary: Starts independent writers together and verifies that each checkout keeps its notes.
+- Tags: concurrency, mutex, metadata
+
+#### method WorktreeTests.ReviewReportsBothSidesWhenUntrackingAReplacedFile
+- Location: tests/JustAnotherGitGui.Tests/WorktreeTests.cs:537
+- Namespace: JustAnotherGitGui.Tests
+- Anchor: public async Task ReviewReportsBothSidesWhenUntrackingAReplacedFile()
+- Summary: Checks that both removed and added lines are visible when a staged deletion and untracked file share a path.
+- Tags: worktree review, granskning
+
+#### method WorktreeTests.ReviewOfDeletedFileDoesNotIncludeNewChildren
+- Location: tests/JustAnotherGitGui.Tests/WorktreeTests.cs:551
+- Namespace: JustAnotherGitGui.Tests
+- Anchor: public async Task ReviewOfDeletedFileDoesNotIncludeNewChildren()
+
+## tests/JustAnotherGitGui.Tests/WorktreeWindowTests.cs
+
+### class WindowTests
+- Location: tests/JustAnotherGitGui.Tests/WorktreeWindowTests.cs:13
+- Namespace: JustAnotherGitGui.Tests
+- Anchor: public sealed partial class WindowTests
+- Summary: Verifies worktree dialogs, task edits, destructive confirmations, file review and tab drafts in Avalonia Headless.
+- Tags: worktree, agents, review, tests, headless
+
+#### method WindowTests.ShowWorktrees
+- Location: tests/JustAnotherGitGui.Tests/WorktreeWindowTests.cs:15
+- Namespace: JustAnotherGitGui.Tests
+- Anchor: private static void ShowWorktrees(MainWindow view)
+
+#### method WindowTests.Checkouts
+- Location: tests/JustAnotherGitGui.Tests/WorktreeWindowTests.cs:23
+- Namespace: JustAnotherGitGui.Tests
+- Anchor: private static ListBox Checkouts(Window dialog) => Assert.Single(dialog.GetLogicalDescendants().OfType<ListBox>());
+
+#### method WindowTests.WorktreeButton
+- Location: tests/JustAnotherGitGui.Tests/WorktreeWindowTests.cs:24
+- Namespace: JustAnotherGitGui.Tests
+- Anchor: private static Button WorktreeButton(Window dialog, string label) =>
+
+#### method WindowTests.WorktreeDialogAddsEditsReviewsAndOpensTheSelectedCheckout
+- Location: tests/JustAnotherGitGui.Tests/WorktreeWindowTests.cs:28
+- Namespace: JustAnotherGitGui.Tests
+- Anchor: public async Task WorktreeDialogAddsEditsReviewsAndOpensTheSelectedCheckout()
+
+#### method WindowTests.WorktreeDialogConfirmsClearingAndRemovingSeparately
+- Location: tests/JustAnotherGitGui.Tests/WorktreeWindowTests.cs:192
+- Namespace: JustAnotherGitGui.Tests
+- Anchor: public async Task WorktreeDialogConfirmsClearingAndRemovingSeparately()
+
+#### method WindowTests.WorktreeDialogIdentifiesDetachedCheckoutByShortCommitId
+- Location: tests/JustAnotherGitGui.Tests/WorktreeWindowTests.cs:160
+- Namespace: JustAnotherGitGui.Tests
+- Anchor: public async Task WorktreeDialogIdentifiesDetachedCheckoutByShortCommitId()
+
+## src/JustAnotherGitGui/Views/WorktreeReview.axaml
+
+### module WorktreeReview
+- Location: src/JustAnotherGitGui/Views/WorktreeReview.axaml:2
+- Namespace: JustAnotherGitGui.Views
+- Anchor: x:Class="JustAnotherGitGui.Views.WorktreeReview">
+- Summary: Lays out a worktree file list, diff preview and count controls in the review dialog.
+- Tags: worktree, review, dialog, Avalonia
+
+## src/JustAnotherGitGui/Services/FailureLog.cs
+
+### class FailureLog
+- Location: src/JustAnotherGitGui/Services/FailureLog.cs:9
+- Namespace: JustAnotherGitGui.Services
+- Anchor: public sealed class FailureLog
+- Summary: Stores up to 250 failure summaries per repository under a hash of the normalized path.
+- Tags: failure history, saved failures, fellogg, aktivitetslogg
+
+#### method FailureLog.FailureLog
+- Location: src/JustAnotherGitGui/Services/FailureLog.cs:14
+- Namespace: JustAnotherGitGui.Services
+- Anchor: internal FailureLog(string folder, string repository)
+- Called-by: Storage.Failures (src/JustAnotherGitGui/Services/Storage.cs:16)
+
+#### method FailureLog.Read
+- Location: src/JustAnotherGitGui/Services/FailureLog.cs:28
+- Namespace: JustAnotherGitGui.Services
+- Anchor: public string[] Read() => Exists
+- Called-by: FailureLog.Record (src/JustAnotherGitGui/Services/FailureLog.cs:32), MainWindow.Activity (src/JustAnotherGitGui/Views/MainWindow.axaml.cs:345)
+
+#### method FailureLog.Record
+- Location: src/JustAnotherGitGui/Services/FailureLog.cs:32
+- Namespace: JustAnotherGitGui.Services
+- Anchor: public void Record(string operation)
+- Summary: Persists only timestamps and allowlisted actions via a temporary file.
+- Tags: failed operation, historik
+- Calls: FailureLog.Read (src/JustAnotherGitGui/Services/FailureLog.cs:28)
+- Called-by: MainViewModel.Run (src/JustAnotherGitGui/ViewModels/MainViewModel.cs:286)
+
+#### method FailureLog.Clear
+- Location: src/JustAnotherGitGui/Services/FailureLog.cs:54
+- Namespace: JustAnotherGitGui.Services
+- Anchor: public void Clear() => File.Delete(file);
+- Summary: Deletes just this checkout's saved failure log.
+- Tags: clear log, rensa logg
+- Called-by: MainWindow.Activity (src/JustAnotherGitGui/Views/MainWindow.axaml.cs:345)
+
+#### method FailureLog.Redact
+- Location: src/JustAnotherGitGui/Services/FailureLog.cs:24
+- Namespace: JustAnotherGitGui.Services
+- Anchor: public static string Redact(string message) => Regex.Replace(message,
+- Summary: Masks common credentials and URL user information in error messages before display.
+- Tags: redaction, secret, token, lösenord
+- Called-by: MainViewModel.Report (src/JustAnotherGitGui/ViewModels/MainViewModel.cs:275)
+
+## tests/JustAnotherGitGui.Tests/FailureLogTests.cs
+
+### class FailureLogTests
+- Location: tests/JustAnotherGitGui.Tests/FailureLogTests.cs:9
+- Namespace: JustAnotherGitGui.Tests
+- Anchor: public sealed class FailureLogTests
+- Summary: Checks per-repository isolation, opt-in storage, redaction and write failures.
+- Tags: activity, saved failures, fellogg
+
+#### method FailureLogTests.FailureFilesAreStableSeparateAndSafeToClear
+- Location: tests/JustAnotherGitGui.Tests/FailureLogTests.cs:12
+- Namespace: JustAnotherGitGui.Tests
+- Anchor: public void FailureFilesAreStableSeparateAndSafeToClear()
+
+#### method FailureLogTests.FailureHistoryRequiresOptInAndNeverWritesCommandOutput
+- Location: tests/JustAnotherGitGui.Tests/FailureLogTests.cs:36
+- Namespace: JustAnotherGitGui.Tests
+- Anchor: public async Task FailureHistoryRequiresOptInAndNeverWritesCommandOutput()
+
+#### method FailureLogTests.UnavailableLogKeepsTheOriginalFailureInMemory
+- Location: tests/JustAnotherGitGui.Tests/FailureLogTests.cs:64
+- Namespace: JustAnotherGitGui.Tests
+- Anchor: public async Task UnavailableLogKeepsTheOriginalFailureInMemory()
+
+### class WindowTests
+- Location: tests/JustAnotherGitGui.Tests/FailureLogTests.cs:79
+- Namespace: JustAnotherGitGui.Tests
+- Anchor: public sealed partial class WindowTests
+- Summary: Exercises viewing and clearing saved failures after restart in the real log dialog.
+- Tags: activity, saved failures, logg
+
+#### method WindowTests.SavedFailuresSurviveRestartAndClearOnlyAfterConfirmation
+- Location: tests/JustAnotherGitGui.Tests/FailureLogTests.cs:82
+- Namespace: JustAnotherGitGui.Tests
+- Anchor: public async Task SavedFailuresSurviveRestartAndClearOnlyAfterConfirmation()
+- Summary: Ensures cancellation retains saved history and explicit confirmation clears it.
+- Tags: clear, confirmation, rensa
+
+## .github/smoke-linux.sh
+
+### module LinuxStartupCheck
+- Location: .github/smoke-linux.sh:1
+- Anchor: #!/usr/bin/env bash
+- Summary: Starts the unpacked Linux client in an isolated profile and checks the visible X11 window and owning process.
+- Tags: CI, Linux, startup, Xvfb, startkontroll
+- Called-by: DesktopBuild (.github/workflows/build.yml:1)
+
+### function cleanup
+- Location: .github/smoke-linux.sh:6
+- Anchor: cleanup() {
+- Summary: Stops the test process and removes the isolated temporary repository and profile.
+- Tags: CI, cleanup, städning
+
+## .github/smoke-windows.ps1
+
+### module WindowsStartupCheck
+- Location: .github/smoke-windows.ps1:1
+- Anchor: param([Parameter(Mandatory)][string]$Executable)
+- Summary: Checks the packaged Windows window, clean exit and selected temporary repository in an isolated profile.
+- Tags: CI, windows, startup, startkontroll
+- Called-by: DesktopBuild (.github/workflows/build.yml:1)
+
+## .github/workflows/build.yml
+
+### module DesktopBuild
+- Location: .github/workflows/build.yml:1
+- Anchor: name: Desktop
+- Summary: Builds, downloads and tests the Linux tarball, Explorer-compatible Windows ZIP and per-user NSIS installer.
+- Tags: CI, build, GitHub Actions, test, paket, Windows, Linux, release, artifacts, privacy, PDB, paketering, explorer, zip, utforskaren, packaging, installer, NSIS, Utforskaren
+- Calls: LinuxStartupCheck (.github/smoke-linux.sh:1), WindowsStartupCheck (.github/smoke-windows.ps1:1)
+
+## src/JustAnotherGitGui/Views/DemoWindow.axaml
+
+### module DemoLayout
+- Location: src/JustAnotherGitGui/Views/DemoWindow.axaml:1
+- Anchor: <Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+- Summary: Displays the sample file list, commit form and history with the same window size limits as the client.
+- Tags: demo, layout, compact, liten skärm
+
+## packaging/windows/BuildInstaller.cs
+
+### module BuildInstaller
+- Location: packaging/windows/BuildInstaller.cs:1
+- Summary: Validates the Windows x64 ZIP, writes exact uninstall instructions from its files and invokes NSIS in a temporary directory.
+- Tags: installer, NSIS, Windows, setup.exe, installera, bygg, zip
+
+## packaging/windows/Installer.nsi
+
+### module WindowsInstaller
+- Location: packaging/windows/Installer.nsi:1
+- Summary: Stages the payload before replacing a previous installation and registers an exact uninstaller before the final file copy.
+- Tags: installer, NSIS, Windows, Start menu, avinstallation, installation, genväg, nsis, uppdatering, avbrott, windows
+
+## .github/smoke-installer.ps1
+
+### module WindowsInstallerCheck
+- Location: .github/smoke-installer.ps1:1
+- Summary: Checks install, update, repair of an incomplete copy, hashes, registration, startup and preservation of personal files on removal.
+- Tags: NSIS, Windows, installer, smoke test, avinstallation, installation, nsis, återställning, windows
+
+## src/JustAnotherGitGui/Services/Publication.cs
+
+### class Repository
+- Location: src/JustAnotherGitGui/Services/Publication.cs:5
+- Namespace: JustAnotherGitGui.Services
+- Anchor: public sealed partial class Repository
+- Summary: Binds a GitHub publication to the reviewed branch, commit and destination and verifies upstream tracking.
+- Tags: publish folder, privat, publicering, origin, granskning
+
+#### method Repository.ReviewPublication
+- Location: src/JustAnotherGitGui/Services/Publication.cs:10
+- Namespace: JustAnotherGitGui.Services
+- Anchor: internal async Task<ChangeReview> ReviewPublication()
+- Summary: Checks publication eligibility before showing branch history and changed paths for review.
+- Tags: merge, nästlat repo, detached head
+- Calls: Repository.HasOrigin (src/JustAnotherGitGui/Services/Branches.cs:148), Repository.ReviewChanges (src/JustAnotherGitGui/Services/Repository.cs:211), Repository.NestedCheckout (src/JustAnotherGitGui/Services/Publication.cs:7)
+- Called-by: MainWindow.Publish (src/JustAnotherGitGui/Views/GitHubActions.cs:97)
+
+#### method Repository.CommitForPublication
+- Location: src/JustAnotherGitGui/Services/Publication.cs:25
+- Namespace: JustAnotherGitGui.Services
+- Anchor: internal async Task<Snapshot> CommitForPublication(ChangeReview review, string summary, bool conventional)
+- Summary: Stages only approved paths and verifies the resulting tree and parent before any upload.
+- Tags: staging, hooks, förhandsgranskning, borttagning
+- Calls: Repository.VerifyChanges (src/JustAnotherGitGui/Services/Repository.cs:218), Repository.Stage (src/JustAnotherGitGui/Services/Repository.cs:99), Repository.ChangedContents (src/JustAnotherGitGui/Services/Repository.cs:230), Repository.Commit (src/JustAnotherGitGui/Services/Repository.cs:162), Repository.NestedCheckout (src/JustAnotherGitGui/Services/Publication.cs:7)
+- Called-by: MainWindow.Publish (src/JustAnotherGitGui/Views/GitHubActions.cs:97)
+
+#### method Repository.PublishBranch
+- Location: src/JustAnotherGitGui/Services/Publication.cs:56
+- Namespace: JustAnotherGitGui.Services
+- Anchor: internal async Task PublishBranch(Snapshot confirmed, string url, string auth, Func<GitCli, string[], string, Task> push)
+- Summary: Checks all effective push URLs, pushes only the approved object ID and verifies the upstream commit.
+- Tags: privat, mottagare, pushurl, upstream, taggar
+- Calls: Repository.CheckWorkspace (src/JustAnotherGitGui/Services/Branches.cs:34), Repository.AddOrigin (src/JustAnotherGitGui/Services/Branches.cs:145), Repository.PushUrls (src/JustAnotherGitGui/Services/Branches.cs:147)
+- Called-by: MainWindow.Publish (src/JustAnotherGitGui/Views/GitHubActions.cs:97)
+
+#### method Repository.NestedCheckout
+- Location: src/JustAnotherGitGui/Services/Publication.cs:7
+- Namespace: JustAnotherGitGui.Services
+- Anchor: private bool NestedCheckout(Change file) =>
+- Summary: Detects untracked nested repositories and nested checkouts that already have a staged path.
+- Tags: gitlink, underkatalog, nästlat repo
+- Called-by: Repository.ReviewPublication (src/JustAnotherGitGui/Services/Publication.cs:10), Repository.CommitForPublication (src/JustAnotherGitGui/Services/Publication.cs:25)
+
+## tests/JustAnotherGitGui.Tests/WorkspaceSafetyTests.cs
+
+### class WindowTests
+- Location: tests/JustAnotherGitGui.Tests/WorkspaceSafetyTests.cs:14
+- Namespace: JustAnotherGitGui.Tests
+- Anchor: public sealed partial class WindowTests
+- Summary: Covers the commit shortcut, branch changes during undo confirmation, interrupted startup and invalid launch paths.
+- Tags: undo, commit, session, headless
+
+#### method WindowTests.CommitShortcutRejectsExternalCheckoutWithWarningOff
+- Location: tests/JustAnotherGitGui.Tests/WorkspaceSafetyTests.cs:17
+- Namespace: JustAnotherGitGui.Tests
+- Anchor: public async Task CommitShortcutRejectsExternalCheckoutWithWarningOff()
+
+#### method WindowTests.UndoChecksTheConfirmedBranchEvenWhenTipsMatch
+- Location: tests/JustAnotherGitGui.Tests/WorkspaceSafetyTests.cs:57
+- Namespace: JustAnotherGitGui.Tests
+- Anchor: public async Task UndoChecksTheConfirmedBranchEvenWhenTipsMatch()
+
+#### method WindowTests.InterruptedRestoreAndInvalidStartFolderKeepSessionAndLoginPreference
+- Location: tests/JustAnotherGitGui.Tests/WorkspaceSafetyTests.cs:105
+- Namespace: JustAnotherGitGui.Tests
+- Anchor: public async Task InterruptedRestoreAndInvalidStartFolderKeepSessionAndLoginPreference(bool cancel)
+
+### class WorkspaceSafetyTests
+- Location: tests/JustAnotherGitGui.Tests/WorkspaceSafetyTests.cs:128
+- Namespace: JustAnotherGitGui.Tests
+- Anchor: public sealed class WorkspaceSafetyTests
+- Summary: Checks stale commit inputs, saved roots, refresh cancellation and history selection against temporary repositories.
+- Tags: regression, index, merge, history, tests
+
+#### method WorkspaceSafetyTests.CommitDetectsRestagedContentsAndModesBeforeConfirmation
+- Location: tests/JustAnotherGitGui.Tests/WorkspaceSafetyTests.cs:155
+- Namespace: JustAnotherGitGui.Tests
+- Anchor: public async Task CommitDetectsRestagedContentsAndModesBeforeConfirmation(bool warn, bool modeOnly)
+
+#### method WorkspaceSafetyTests.CommitAndUndoProtectAResolvedMergeAndItsParent
+- Location: tests/JustAnotherGitGui.Tests/WorkspaceSafetyTests.cs:204
+- Namespace: JustAnotherGitGui.Tests
+- Anchor: public async Task CommitAndUndoProtectAResolvedMergeAndItsParent()
+
+#### method WorkspaceSafetyTests.RestoreRequiresCheckoutRootsButExplicitOpenAllowsSubfolders
+- Location: tests/JustAnotherGitGui.Tests/WorkspaceSafetyTests.cs:230
+- Namespace: JustAnotherGitGui.Tests
+- Anchor: public async Task RestoreRequiresCheckoutRootsButExplicitOpenAllowsSubfolders()
+
+#### method WorkspaceSafetyTests.RefreshCancellationInterruptsRunningDiffAndAllowsRetry
+- Location: tests/JustAnotherGitGui.Tests/WorkspaceSafetyTests.cs:255
+- Namespace: JustAnotherGitGui.Tests
+- Anchor: public async Task RefreshCancellationInterruptsRunningDiffAndAllowsRetry(bool afterStage)
+- Summary: Delays only the diff with a repository-local clean filter to check cancellation on refresh and after staging.
+- Tags: git, cancellation, diff, avbryt
+
+#### method WorkspaceSafetyTests.HistoryKeepsTheSelectedCommitAndFileAcrossAPageBoundary
+- Location: tests/JustAnotherGitGui.Tests/WorkspaceSafetyTests.cs:304
+- Namespace: JustAnotherGitGui.Tests
+- Anchor: public async Task HistoryKeepsTheSelectedCommitAndFileAcrossAPageBoundary()
+- Summary: Advances HEAD past a page boundary and verifies the selected historical commit and file survive refresh.
+- Tags: history, pagination, historik
+
+#### method WorkspaceSafetyTests.HistoryDoesNotSubstituteANewCommitAfterAmend
+- Location: tests/JustAnotherGitGui.Tests/WorkspaceSafetyTests.cs:339
+- Namespace: JustAnotherGitGui.Tests
+- Anchor: public async Task HistoryDoesNotSubstituteANewCommitAfterAmend()
+
+#### method WorkspaceSafetyTests.CommitProtectsTheDisplayedParentEvenWhenTheIndexIsUnchanged
+- Location: tests/JustAnotherGitGui.Tests/WorkspaceSafetyTests.cs:131
+- Namespace: JustAnotherGitGui.Tests
+- Anchor: public async Task CommitProtectsTheDisplayedParentEvenWhenTheIndexIsUnchanged()
+
+## tests/JustAnotherGitGui.Tests/GitHubPublishTests.cs
+
+### class WindowTests
+- Location: tests/JustAnotherGitGui.Tests/GitHubPublishTests.cs:9
+- Namespace: JustAnotherGitGui.Tests
+- Anchor: public sealed partial class WindowTests
+- Summary: Tests reviewed uploads to local Git destinations and rejection of changed history, recipients, nested checkouts and unexpected hooks.
+- Tags: publicering, integritet, regression, github
+
+#### method WindowTests.LocalPublisher
+- Location: tests/JustAnotherGitGui.Tests/GitHubPublishTests.cs:16
+- Namespace: JustAnotherGitGui.Tests
+- Anchor: private static GitHub LocalPublisher(HttpClient http, string expected, string remote) =>
+- Summary: Checks the actual GitHub push URL and refspec before routing the final Git transfer to a local bare repository.
+- Tags: filtransport, privat, origin, regression
+
+#### method WindowTests.PublishFromMenu
+- Location: tests/JustAnotherGitGui.Tests/GitHubPublishTests.cs:31
+- Namespace: JustAnotherGitGui.Tests
+- Anchor: private static async Task<MainViewModel> PublishFromMenu(Sandbox box, GitHub github)
+
+#### method WindowTests.PublishHandlesStagedDeletionAndExcludesAnnotatedTags
+- Location: tests/JustAnotherGitGui.Tests/GitHubPublishTests.cs:59
+- Namespace: JustAnotherGitGui.Tests
+- Anchor: public async Task PublishHandlesStagedDeletionAndExcludesAnnotatedTags(bool unstaged)
+
+#### method WindowTests.PublishStopsWhenDestinationOrHeadChanges
+- Location: tests/JustAnotherGitGui.Tests/GitHubPublishTests.cs:90
+- Namespace: JustAnotherGitGui.Tests
+- Anchor: public async Task PublishStopsWhenDestinationOrHeadChanges(string change)
+- Summary: Checks late commits, merges, replaced checkouts, URL rewrites, additional destinations and whether a subsequent push is blocked.
+- Tags: publicering, avbryt, spegel, pushurl
+
+#### method WindowTests.PublishLeavesPendingMergeUncommitted
+- Location: tests/JustAnotherGitGui.Tests/GitHubPublishTests.cs:142
+- Namespace: JustAnotherGitGui.Tests
+- Anchor: public async Task PublishLeavesPendingMergeUncommitted()
+
+#### method WindowTests.PublishRefusesNestedCheckoutBeforeStaging
+- Location: tests/JustAnotherGitGui.Tests/GitHubPublishTests.cs:171
+- Namespace: JustAnotherGitGui.Tests
+- Anchor: public async Task PublishRefusesNestedCheckoutBeforeStaging(bool staged)
+- Summary: Verifies that publishing a nested checkout preserves its staged or untracked state without creating a remote.
+- Tags: gitlink, nästlat repo
+
+#### method WindowTests.PublishRefusesAnUnexpectedTreeCreatedByACommitHook
+- Location: tests/JustAnotherGitGui.Tests/GitHubPublishTests.cs:194
+- Namespace: JustAnotherGitGui.Tests
+- Anchor: public async Task PublishRefusesAnUnexpectedTreeCreatedByACommitHook()
+- Summary: Verifies that a hook adding files during commit prevents the unexpected tree from being uploaded.
+- Tags: förändrat innehåll, regression
+
+## tests/JustAnotherGitGui.Tests/GitSafetyTests.cs
+
+### class GitSafetyTests
+- Location: tests/JustAnotherGitGui.Tests/GitSafetyTests.cs:9
+- Namespace: JustAnotherGitGui.Tests
+- Anchor: public sealed class GitSafetyTests : IDisposable
+- Summary: Exercises repository identity, exact staging, long literal paths, ambiguous refs and tag recovery using disposable repositories.
+- Tags: regression, filurval, grennamn, avbruten taggning
+
+#### method GitSafetyTests.Dispose
+- Location: tests/JustAnotherGitGui.Tests/GitSafetyTests.cs:12
+- Namespace: JustAnotherGitGui.Tests
+- Anchor: public void Dispose() => box.Dispose();
+
+#### method GitSafetyTests.Start
+- Location: tests/JustAnotherGitGui.Tests/GitSafetyTests.cs:14
+- Namespace: JustAnotherGitGui.Tests
+- Anchor: private async Task<string> Start(string name = "guide", string contents = "base\n")
+
+#### method GitSafetyTests.AddRemote
+- Location: tests/JustAnotherGitGui.Tests/GitSafetyTests.cs:23
+- Namespace: JustAnotherGitGui.Tests
+- Anchor: private async Task<GitCli> AddRemote()
+
+#### method GitSafetyTests.OnlyOpeningAFolderMayDiscoverAParentRepository
+- Location: tests/JustAnotherGitGui.Tests/GitSafetyTests.cs:32
+- Namespace: JustAnotherGitGui.Tests
+- Anchor: public async Task OnlyOpeningAFolderMayDiscoverAParentRepository()
+
+#### method GitSafetyTests.StageAndUnstageRespectBothSidesOfAFileToDirectoryChange
+- Location: tests/JustAnotherGitGui.Tests/GitSafetyTests.cs:89
+- Namespace: JustAnotherGitGui.Tests
+- Anchor: public async Task StageAndUnstageRespectBothSidesOfAFileToDirectoryChange()
+
+#### method GitSafetyTests.ReplacingDirectoryCannotSilentlyRemoveStagedChild
+- Location: tests/JustAnotherGitGui.Tests/GitSafetyTests.cs:123
+- Namespace: JustAnotherGitGui.Tests
+- Anchor: public async Task ReplacingDirectoryCannotSilentlyRemoveStagedChild()
+
+#### method GitSafetyTests.LongLiteralSelectionsWorkOnAnUnbornBranch
+- Location: tests/JustAnotherGitGui.Tests/GitSafetyTests.cs:141
+- Namespace: JustAnotherGitGui.Tests
+- Anchor: public async Task LongLiteralSelectionsWorkOnAnUnbornBranch()
+
+#### method GitSafetyTests.BranchNamedDetachedIsDifferentFromADetachedHead
+- Location: tests/JustAnotherGitGui.Tests/GitSafetyTests.cs:157
+- Namespace: JustAnotherGitGui.Tests
+- Anchor: public async Task BranchNamedDetachedIsDifferentFromADetachedHead()
+
+#### method GitSafetyTests.MalformedRefCannotSelectTheValidReplacementCharacterBranch
+- Location: tests/JustAnotherGitGui.Tests/GitSafetyTests.cs:176
+- Namespace: JustAnotherGitGui.Tests
+- Anchor: public async Task MalformedRefCannotSelectTheValidReplacementCharacterBranch()
+
+#### method GitSafetyTests.CancelledTagCanBeRetriedOnlyAfterConfirmationAtTheSameCommit
+- Location: tests/JustAnotherGitGui.Tests/GitSafetyTests.cs:253
+- Namespace: JustAnotherGitGui.Tests
+- Anchor: public async Task CancelledTagCanBeRetriedOnlyAfterConfirmationAtTheSameCommit()
+
+#### method GitSafetyTests.RepointingALinkedCheckoutDoesNotRedirectItsTab
+- Location: tests/JustAnotherGitGui.Tests/GitSafetyTests.cs:63
+- Namespace: JustAnotherGitGui.Tests
+- Anchor: public async Task RepointingALinkedCheckoutDoesNotRedirectItsTab()
+
+#### method GitSafetyTests.NonUtf8ContentIsReadableInTrackedPreviewsAndHistory
+- Location: tests/JustAnotherGitGui.Tests/GitSafetyTests.cs:221
+- Namespace: JustAnotherGitGui.Tests
+- Anchor: public async Task NonUtf8ContentIsReadableInTrackedPreviewsAndHistory()
+
+#### method GitSafetyTests.UnreachableTagDestinationPreservesLocalTagAndRejectsRetryOnANewerCommit
+- Location: tests/JustAnotherGitGui.Tests/GitSafetyTests.cs:234
+- Namespace: JustAnotherGitGui.Tests
+- Anchor: public async Task UnreachableTagDestinationPreservesLocalTagAndRejectsRetryOnANewerCommit()

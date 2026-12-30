@@ -33,9 +33,9 @@ public sealed record PatchRow(string Left, string Right, string Old, string New,
         return text.ToString();
     }
 
-    public static (PatchRow[] Rows, string Notice) Preview(string patch, bool split)
+    public static (PatchRow[] Rows, string Notice) Preview(string patch, bool split, bool showMetadata = false)
     {
-        var start = patch.IndexOf("\n@@ ", StringComparison.Ordinal) + 1;
+        var start = showMetadata ? 0 : patch.IndexOf("\n@@ ", StringComparison.Ordinal) + 1;
         var rows = ParseLines(patch, split, start).Take(PreviewLimit + 1).ToArray();
         return rows.Length > PreviewLimit ? (rows[..PreviewLimit], "Preview limited to 12,000 rows") : (rows, "");
     }

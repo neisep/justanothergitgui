@@ -67,7 +67,7 @@ public partial class MainWindow
             var repo = new Repository(VM.Root, source.Token);
             var names = page == BranchPage.Cleanup ? await repo.StaleBranches() : await repo.Branches();
             if (source.IsCancellationRequested) return;
-            branches = names.Select(name => new BranchOption(name, name == VM.Branch))
+            branches = names.Select(name => new BranchOption(name, !VM.State.IsDetached && name == VM.Branch))
                 .OrderByDescending(item => item.Current).ToArray();
             UpdateBranches();
         }

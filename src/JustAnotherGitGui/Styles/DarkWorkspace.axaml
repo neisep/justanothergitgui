@@ -40,6 +40,10 @@
       <Setter Property="Foreground" Value="#79B2FF"/>
       <Setter Property="FontSize" Value="12"/>
     </Style>
+    <Style Selector="Button.bulk:disabled /template/ ContentPresenter">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="Foreground" Value="#91A0B7"/>
+    </Style>
     <Style Selector="Grid.file:pointerover"><Setter Property="Background" Value="#202C40"/></Style>
     <Style Selector="Grid.file.selected"><Setter Property="Background" Value="#233C5C"/></Style>
     <Style Selector="Grid.file.selected > Border.marker"><Setter Property="Background" Value="#79B2FF"/></Style>

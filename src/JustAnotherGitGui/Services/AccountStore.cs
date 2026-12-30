@@ -12,15 +12,13 @@ public interface IAccountStore
 }
 
 // The .NET client has a separate credential so sign-out leaves the Rust session intact.
-public sealed class AccountStore : IAccountStore
+public sealed class AccountStore(string target = "justanothergitgui-dotnet") : IAccountStore
 {
-    private const string Target = "justanothergitgui-dotnet";
-
     public async Task<Account?> Load(CancellationToken ct = default)
     {
         var json = OperatingSystem.IsWindows()
             ? await Task.Run(ReadCredential, ct)
-            : await LinuxKeyring.Load(Target, ct);
+            : await LinuxKeyring.Load(target, ct);
         ct.ThrowIfCancellationRequested();
         if (json == null) return null;
         Account? account;
@@ -36,12 +34,12 @@ public sealed class AccountStore : IAccountStore
         var json = JsonSerializer.Serialize(account, GitHubJson.Default.Account);
         return OperatingSystem.IsWindows()
             ? Task.Run(() => WriteCredential(json), ct)
-            : LinuxKeyring.Save(Target, json, ct);
+            : LinuxKeyring.Save(target, json, ct);
     }
 
     public Task Delete(CancellationToken ct = default) => OperatingSystem.IsWindows()
         ? Task.Run(DeleteCredential, ct)
-        : LinuxKeyring.Delete(Target, ct);
+        : LinuxKeyring.Delete(target, ct);
 
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
     private struct Credential
@@ -67,15 +65,15 @@ public sealed class AccountStore : IAccountStore
     private static extern bool CredDeleteW(string target, uint type, uint flags);
     [DllImport("advapi32.dll")] private static extern void CredFree(IntPtr buffer);
 
-    private static void DeleteCredential()
+    private void DeleteCredential()
     {
-        if (!CredDeleteW(Target, 1, 0) && Marshal.GetLastPInvokeError() != NotFound)
+        if (!CredDeleteW(target, 1, 0) && Marshal.GetLastPInvokeError() != NotFound)
             throw new InvalidOperationException("Could not remove saved sign-in.");
     }
 
-    private static string? ReadCredential()
+    private string? ReadCredential()
     {
-        if (!CredReadW(Target, 1, 0, out var ptr))
+        if (!CredReadW(target, 1, 0, out var ptr))
         {
             if (Marshal.GetLastPInvokeError() == NotFound) return null;
             throw new InvalidOperationException("Cannot read GitHub sign-in from Windows Credential Manager.");
@@ -88,9 +86,9 @@ public sealed class AccountStore : IAccountStore
         finally { CredFree(ptr); }
     }
 
-    private static void WriteCredential(string json)
+    private void WriteCredential(string json)
     {
-        var c = new Credential { Type = 1, TargetName = Target, Username = "GitHub", Persist = 2,
+        var c = new Credential { Type = 1, TargetName = target, Username = "GitHub", Persist = 2,
             Blob = Marshal.StringToCoTaskMemUni(json), Size = Encoding.Unicode.GetByteCount(json) };
         try
         {

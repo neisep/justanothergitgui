@@ -6,9 +6,18 @@ namespace JustAnotherGitGui.Services;
 public sealed partial class Repository
 {
     private static string[] Lines(string output) => output.Split('\n', StringSplitOptions.RemoveEmptyEntries);
-    public async Task<string[]> Branches() => Lines(await git.Run("branch", "--format=%(refname:lstrip=2)"));
+    public async Task<string[]> Branches() =>
+        Lines(await git.Run("for-each-ref", "--format=%(refname:lstrip=2)", "refs/heads"));
     private async Task<string> HeadRef() =>
         (await git.Execute(["symbolic-ref", "--quiet", "HEAD"], differenceAllowed: true)).TrimEnd('\r', '\n');
+
+    internal async Task CheckHead(Snapshot expected)
+    {
+        var head = (await git.Execute(["rev-parse", "--verify", "--quiet", "HEAD"], differenceAllowed: true)).Trim();
+        if (expected.IsDetached || await HeadRef() != "refs/heads/" + expected.Branch ||
+            head != (expected.Head == "(initial)" ? "" : expected.Head))
+            throw new InvalidOperationException("The branch or its latest commit changed. Refresh and try again.");
+    }
 
     public async Task Switch(string branch, bool create, Snapshot? expected = null)
     {
@@ -26,6 +35,8 @@ public sealed partial class Repository
     {
         var current = await Status(expected);
         if (expected != null && (current.Branch != expected.Branch || current.Head != expected.Head ||
+            current.IsDetached != expected.IsDetached || current.StagedIndex != expected.StagedIndex ||
+            current.MergeHead != expected.MergeHead ||
             current.MergeInProgress != expected.MergeInProgress || !current.Changes.SequenceEqual(expected.Changes)))
             throw new InvalidOperationException("The workspace changed. Review the current branch and files, then try again.");
         return current;
@@ -50,7 +61,7 @@ public sealed partial class Repository
     public async Task<string> MoveParent(Snapshot expected)
     {
         var current = await CheckWorkspace(expected);
-        if (current.Branch == "(detached)" || current.Head == "(initial)")
+        if (current.IsDetached || current.Head == "(initial)")
             throw new InvalidOperationException("Select a local branch with a commit to move.");
         if (current.MergeInProgress || current.Changes.Any(c => c.IsConflict))
             throw new InvalidOperationException("Finish the merge or resolve conflicts before moving a commit.");
@@ -133,14 +144,24 @@ public sealed partial class Repository
 
     public Task AddOrigin(string url) => git.Run("remote", "add", "--", "origin", url);
     public async Task<string> Origin() => (await git.Run("remote", "get-url", "origin")).Trim();
+    internal async Task<string[]> PushUrls() => Lines(await git.Run("remote", "get-url", "--push", "--all", "origin"));
     public async Task<bool> HasOrigin() => Lines(await git.Run("remote")).Contains("origin");
 
-    public static Task Clone(string url, string destination, CancellationToken token, string? auth = null) =>
-        new GitCli(Path.GetDirectoryName(Path.GetFullPath(destination))!, token)
-            .Execute(["clone", "--", url, Path.GetFullPath(destination)], githubToken: auth);
+    public static Task Clone(string url, string destination, CancellationToken token, string? auth = null)
+    {
+        var path = Path.GetFullPath(destination);
+        // Git accepts an empty directory, including one reached through a link.
+        if (Path.Exists(path) || new DirectoryInfo(path).LinkTarget != null)
+            throw new InvalidOperationException("Choose a new directory name. This destination already exists.");
+        return new GitCli(Path.GetDirectoryName(path)!, token).Execute(["clone", "--", url, path], githubToken: auth);
+    }
 
     public Task Fetch(string? auth = null) => git.Execute(["fetch", "--prune", "origin"], githubToken: auth);
-    public Task Pull(string? auth = null) => git.Execute(["pull", "--no-rebase", "--no-edit"], githubToken: auth);
+    public async Task Pull(string? auth = null, Snapshot? expected = null)
+    {
+        if (expected != null) await CheckHead(expected);
+        await git.Execute(["pull", "--no-rebase", "--no-edit"], githubToken: auth);
+    }
 
     public async Task Push(string? auth = null, string? expectedBranch = null)
     {
@@ -170,6 +191,37 @@ public sealed partial class Repository
         }
     }
 
+    public async Task<string> SuggestVersion()
+    {
+        // Rank releases by the commit date, including commits behind annotated tags.
+        // Numeric order breaks ties. Four-part legacy tags still identify a release,
+        // but the proposed new tag must have a SemVer major, minor and patch.
+        var tags = await git.Run("for-each-ref",
+            "--format=%(refname:lstrip=2)%09%(committerdate:unix)%(*committerdate:unix)", "refs/tags");
+        var names = new HashSet<string>(StringComparer.Ordinal);
+        Version? latest = null;
+        var date = long.MinValue;
+        var prefix = "v";
+        foreach (var tag in Lines(tags))
+        {
+            var fields = tag.Split('\t');
+            var name = fields[0];
+            names.Add(name);
+            var number = name.StartsWith('v') ? name[1..] : name;
+            if (!long.TryParse(fields[1], out var time) || time < date || number.Contains('+') ||
+                !Version.TryParse(number, out var version) || version.Build < 0 ||
+                time == date && version <= latest) continue;
+            latest = version;
+            date = time;
+            prefix = name.StartsWith('v') ? "v" : "";
+        }
+
+        var start = latest == null ? "v1.0." : $"{prefix}{latest.Major}.{latest.Minor}.";
+        long patch = (long)(latest?.Build ?? -1) + 1;
+        while (names.Contains(start + patch)) patch++;
+        return start + patch;
+    }
+
     public static bool IsVersion(string name)
     {
         const string number = "(0|[1-9][0-9]*)";
@@ -182,23 +234,62 @@ public sealed partial class Repository
             part.Length > 1 && part[0] == '0' && part.All(char.IsAsciiDigit));
     }
 
-    public async Task Tag(string name, string? auth = null)
+    public async Task Tag(string name, string? auth = null, Snapshot? expected = null,
+        Func<Task<bool>>? confirmRetry = null)
     {
-        var state = await Status();
+        var state = expected ?? await Status();
         if (state.Branch is not ("main" or "master") || state.Head == "(initial)")
             throw new InvalidOperationException("Switch to main or master with at least one commit to tag a release.");
         if (!IsVersion(name))
             throw new ArgumentException("Expected a version such as v1.2.3.");
         var publish = await HasOrigin();
-        var id = state.Head;
-        await git.Run("tag", "--no-sign", name, id);
-        if (!publish) return;
-        try { await git.Execute(["push", "--no-follow-tags", "origin", "refs/tags/" + name], githubToken: auth); }
-        catch (InvalidOperationException failure)
+        var tag = "refs/tags/" + name;
+        var existing = (await git.Execute(["rev-parse", "--verify", "--quiet", tag], differenceAllowed: true)).Trim();
+        if (existing.Length > 0)
         {
-            try { await git.Run("update-ref", "-d", "refs/tags/" + name, id); }
+            if (!publish || existing != state.Head || confirmRetry == null)
+                throw new InvalidOperationException($"Tag {name} already exists.");
+            if (!await confirmRetry()) throw new OperationCanceledException();
+            if ((await git.Run("rev-parse", "--verify", tag)).Trim() != state.Head)
+                throw new InvalidOperationException($"Tag {name} changed. Check the tag before pushing.");
+        }
+
+        var destination = publish && await PushUrls() is [var only] ? only : null;
+        await CheckHead(state);
+        if (existing.Length == 0) await git.Run("tag", "--no-sign", name, state.Head);
+        if (!publish) return;
+        try { await git.Execute(["push", "--no-follow-tags", "origin", $"{state.Head}:{tag}"], githubToken: auth); }
+        catch (OperationCanceledException error)
+        {
+            throw new InvalidOperationException(
+                $"Tag push cancelled. Kept {name} locally. Check origin or enter the same version to retry.", error);
+        }
+        catch (InvalidOperationException failure) when (existing.Length == 0)
+        {
+            // A lost response can mean a successful push. Only roll back a new
+            // local tag if the same remote can confirm that it lacks this tag.
+            if (destination == null || !await CanRollBackTag(destination, tag, state.Head, auth))
+                throw new InvalidOperationException(
+                    $"Could not confirm the push. Kept {name} locally. Check origin or enter the same version to retry.", failure);
+            try { await git.Run("update-ref", "--no-deref", "-d", tag, state.Head); }
             catch (Exception rollback) { throw new AggregateException(failure, rollback); }
             throw;
         }
+    }
+
+    private async Task<bool> CanRollBackTag(string destination, string tag, string id, string? auth)
+    {
+        try
+        {
+            if (await PushUrls() is not [var push] || push != destination || await Origin() != destination)
+                return false;
+            // A failed push may already have timed out. Bound the follow-up read.
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
+            timeout.CancelAfter(TimeSpan.FromSeconds(10));
+            var probe = new GitCli(Root, timeout.Token, requireRoot: true);
+            var result = await probe.Execute(["ls-remote", "--refs", "origin", tag], githubToken: auth);
+            return !Lines(result).Contains($"{id}\t{tag}");
+        }
+        catch (Exception error) when (error is InvalidOperationException or OperationCanceledException) { return false; }
     }
 }

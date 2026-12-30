@@ -397,12 +397,21 @@ public sealed class RepositoryTests : IDisposable
         await Repo.Commit("main", "", false);
         await Assert.ThrowsAsync<InvalidOperationException>(() => Git.Run("merge", "other"));
         Assert.Equal('U', Assert.Single((await Repo.Status()).Changes).Code);
+        var stages = await Repo.ConflictStages("story");
+        box.Write("new", "leave untracked");
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Repo.Stage());
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Repo.Stage("new", "story"));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Repo.Unstage("story"));
+        Assert.Empty(await Git.Run("ls-files", "--", "new"));
+        Assert.Equal(stages, await Repo.ConflictStages("story"));
+        await Repo.Stage("new");
+        Assert.Equal("leave untracked", await Git.Run("show", ":new"));
+        await Repo.Unstage("new");
         var edit = new Conflict(file);
         Assert.Contains("<<<<<<<", File.ReadAllText(file));
         foreach (var line in edit.Lines) line.Included = true;
         Assert.Equal("begin\nmain\nother\nend\n", edit.Result);
-        edit.Save(edit.Result);
-        await Repo.Stage("story");
+        await edit.SaveAndStage(Repo, stages, edit.Result);
         Assert.Equal(edit.Result, await Git.Run("show", ":story"));
         Assert.Throws<IOException>(() => edit.Save("stale"));
         await Assert.ThrowsAsync<InvalidOperationException>(() => Repo.ConflictStages("story"));
@@ -410,6 +419,28 @@ public sealed class RepositoryTests : IDisposable
         Assert.Equal(3, (await Git.Run("rev-list", "--parents", "-1", "HEAD")).Trim().Split(' ').Length);
         Assert.False(File.Exists(Path.Combine(box.Root, ".git", "MERGE_HEAD")));
     }
+
+    [Fact]
+    public async Task OutgoingCountsLocalHistoryUntilPublishedAndIgnoresDetachedHead()
+    {
+        await box.Init();
+        Assert.Equal(0, (await Repo.Status()).Outgoing);
+        await Git.Run("commit", "--allow-empty", "-m", "initial");
+        Assert.Equal(1, (await Repo.Status()).Outgoing);
+        await Git.Run("commit", "--allow-empty", "-m", "another");
+        Assert.Equal(2, (await Repo.Status()).Outgoing);
+        await Git.Run("switch", "--detach");
+        Assert.Equal(0, (await Repo.Status()).Outgoing);
+    }
+
+    [Theory]
+    [InlineData("fi", "fix(ui): ")]
+    [InlineData("fix(u", "fix(ui): ")]
+    [InlineData("fix: keep this", "fix(ui): keep this")]
+    [InlineData("  feat(api)!:  keep this", "fix(ui): keep this")]
+    [InlineData("note: keep this", "fix(ui): note: keep this")]
+    public void PrefixReplacesPartialInputAndPreservesSummary(string current, string expected) =>
+        Assert.Equal(expected, Repository.ApplyPrefix(current, "fix(ui): "));
 
     [Fact]
     public async Task ConflictStagingCanRetryALockedIndexWithoutOverwritingExternalEdits()
@@ -461,6 +492,10 @@ public sealed class RepositoryTests : IDisposable
         foreach (var line in edit.Lines) line.Included = true;
         edit.Save(edit.Result);
         Assert.Equal("start\r\none\r\ntwo\r\nend", File.ReadAllText(path));
+        var lf = text.Replace("\r\n", "\n");
+        Assert.Equal("one\ntwo", new Conflict(box.Write("lf", lf)).ManualResult("one\r\ntwo"));
+        var mixed = lf.Replace("start\n", "start\r\n");
+        Assert.Equal("one\r\ntwo", new Conflict(box.Write("mixed", mixed)).ManualResult("one\ntwo"));
         box.Write("story", text + "\0");
         Assert.Throws<InvalidDataException>(() => new Conflict(path));
         box.Write("story", text + "\n<<<<<<< incomplete");
@@ -483,10 +518,12 @@ public sealed class RepositoryTests : IDisposable
         Assert.Equal(2, conflict.Sections.Count);
         var first = conflict.Sections[0];
         var last = conflict.Sections[1];
+        var aligned = first.Lines;
         Assert.Single(first.Lines, l => l.Side == ConflictSide.Both);
         first.Take(ConflictSide.Both);
         Assert.Equal("ours\ntheirs\nshared\nours again\ntheirs again\n", first.Result);
         first.Take(ConflictSide.Both, incomingFirst: true);
+        Assert.Same(aligned, first.Lines);
         Assert.Equal("theirs\nours\nshared\ntheirs again\nours again\n", first.Result);
         Assert.Throws<InvalidDataException>(() => conflict.Save(conflict.Result));
         Assert.Equal(text, File.ReadAllText(path));
@@ -575,7 +612,8 @@ public sealed class RepositoryTests : IDisposable
         Assert.Equal("local only", File.ReadAllText(ignored));
         File.Delete(ignored);
         box.Write("file", "local");
-        await Assert.ThrowsAsync<InvalidOperationException>(() => Repo.Switch("topic", false));
+        var blocked = await Assert.ThrowsAsync<InvalidOperationException>(() => Repo.Switch("topic", false));
+        Assert.Contains("file", blocked.Message.Split('\n').Select(line => line.Trim()));
         Assert.Equal("main", (await Repo.Status()).Branch);
         Assert.Equal("local", File.ReadAllText(path));
         Assert.Equal("base", await Git.Run("show", ":file"));

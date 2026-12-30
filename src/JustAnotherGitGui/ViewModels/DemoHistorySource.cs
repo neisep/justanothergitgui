@@ -5,6 +5,8 @@ namespace JustAnotherGitGui.ViewModels;
 
 internal sealed class DemoHistorySource(IList<DemoCommit> history) : IHistorySource
 {
+    public Task<bool> IsInHistory(string id) => Task.FromResult(history.Any(commit => commit.Id == id));
+
     public Task<GraphCommit[]> History(int skip, int count) =>
         Task.FromResult(history.Skip(skip).Take(count).Select((commit, i) =>
         {

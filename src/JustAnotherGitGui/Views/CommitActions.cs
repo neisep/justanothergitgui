@@ -25,7 +25,7 @@ public partial class MainWindow
         var state = VM.State;
         var tab = VM.Active;
         var move = new MenuItem { Header = "Move commit to new branch…",
-            IsEnabled = commit.Hash == state.Head && state.Branch != "(detached)" };
+            IsEnabled = commit.Hash == state.Head && !state.IsDetached };
         if (!move.IsEnabled)
         {
             ToolTip.SetShowOnDisabled(move, true);

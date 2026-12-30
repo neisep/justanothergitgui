@@ -54,9 +54,8 @@ public partial class MainWindow
         }
         await VM.Run("Open merge editor", async ct =>
         {
-            var repo = new Repository(tab.Path, ct);
-            var stages = await repo.ConflictStages(file.Path);
-            var conflict = await Task.Run(() => new Conflict(Path.Combine(tab.Path, file.Path)), ct);
+            var repo = await tab.CheckedRepository(ct);
+            var (conflict, stages) = await repo.OpenConflict(file.Path);
             ct.ThrowIfCancellationRequested();
             var editor = new MergeEditor(file.Path, conflict) { FilesSaved = filesSaved };
             editor.Cancelled += (_, _) =>

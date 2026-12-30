@@ -14,15 +14,24 @@ public sealed record ConflictLine(string Text, ConflictSide Side)
 public sealed class ConflictSection(string before, List<string> current, List<string> incoming, string newline)
 {
     private bool incomingFirst;
+    private ConflictSide choice;
+    internal ConflictSide WithoutNewline { get; set; }
     public string Before { get; } = before;
     public ConflictLine[] Lines { get; } = Align(current, incoming).ToArray();
     public string? Custom { get; private set; }
     public bool Resolved => Custom != null || Lines.Any(l => l.Included);
     public IEnumerable<ConflictLine> Selected => Ordered(incomingFirst).Where(l => l.Included);
-    public string Result => Custom ?? string.Concat(Selected.Select(l => l.Text));
+    public string Result => Custom ?? Render(Selected, choice);
 
     internal string TextFor(ConflictSide side, bool incomingFirst) =>
-        string.Concat(Ordered(incomingFirst).Where(l => (l.Side & side) != 0).Select(l => l.Text));
+        Render(Ordered(incomingFirst).Where(l => (l.Side & side) != 0), side);
+
+    private string Render(IEnumerable<ConflictLine> lines, ConflictSide side)
+    {
+        var text = string.Concat(lines.Select(l => l.Text));
+        if (side == 0 || (WithoutNewline & side) != side || !text.EndsWith('\n')) return text;
+        return text.EndsWith("\r\n", StringComparison.Ordinal) ? text[..^2] : text[..^1];
+    }
 
     private IEnumerable<ConflictLine> Ordered(bool incomingFirst) => incomingFirst ? IncomingFirst() : Lines;
 
@@ -46,6 +55,7 @@ public sealed class ConflictSection(string before, List<string> current, List<st
     public void Clear()
     {
         Custom = null;
+        choice = 0;
         incomingFirst = false;
         foreach (var line in Lines) line.Included = false;
     }
@@ -53,6 +63,7 @@ public sealed class ConflictSection(string before, List<string> current, List<st
     public void Take(ConflictSide side, bool incomingFirst = false)
     {
         Custom = null;
+        choice = side;
         this.incomingFirst = incomingFirst;
         foreach (var line in Lines) line.Included = (line.Side & side) != 0;
         if (!Resolved) Custom = ""; // Choosing an empty side explicitly accepts its deletion.
@@ -109,20 +120,13 @@ public sealed class Conflict
     public string After { get; }
     public string CurrentLabel { get; private set; } = "";
     public string IncomingLabel { get; private set; } = "";
-    internal bool HasFinalNewline => original.EndsWith('\n');
     public string Result
     {
         get
         {
             var result = new StringBuilder();
             foreach (var section in Sections) result.Append(section.Before).Append(section.Result);
-            result.Append(After);
-            if (!HasFinalNewline && result.Length > 0 && result[^1] == '\n')
-            {
-                result.Length--;
-                if (result.Length > 0 && result[^1] == '\r') result.Length--;
-            }
-            return result.ToString();
+            return result.Append(After).ToString();
         }
     }
 
@@ -170,6 +174,7 @@ public sealed class Conflict
         }
         if (source != "" || Sections.Count == 0 || original.Contains('\0')) throw Unsupported();
         After = common.ToString();
+        if (After.Length == 0 && !original.EndsWith('\n')) Sections[^1].WithoutNewline = ConflictSide.Both;
     }
 
     private static InvalidDataException Unsupported() =>
@@ -215,7 +220,7 @@ public sealed class Conflict
         Save(result);
         try
         {
-            await repository.Stage(relative);
+            await repository.StageResolution(relative, stages);
             pendingStage = null;
         }
         catch (Exception error)
@@ -229,6 +234,43 @@ public sealed class Conflict
 
 public sealed partial class Repository
 {
+    internal async Task<(Conflict Conflict, string Stages)> OpenConflict(string path)
+    {
+        var stages = await ConflictStages(path);
+        var conflict = await Task.Run(() => new Conflict(CheckedPath(path)), token);
+        // Git inserts line breaks around markers even when the file ended mid-line.
+        // Only a conflict at EOF needs the endings of the two original blobs.
+        if (conflict.After.Length == 0)
+        {
+            foreach (var entry in stages.Split('\0', StringSplitOptions.RemoveEmptyEntries))
+            {
+                var fields = entry[..entry.IndexOf('\t')].Split(' ');
+                if (fields[2] is not ("2" or "3")) continue;
+                var side = fields[2] == "2" ? ConflictSide.Current : ConflictSide.Incoming;
+                if (await git.Execute(["cat-file", "blob", fields[1]], EndsMidLine))
+                    conflict.Sections[^1].WithoutNewline |= side;
+            }
+        }
+        return (conflict, stages);
+    }
+
+    private static async Task<bool> EndsMidLine(StreamReader reader)
+    {
+        var buffer = new byte[8192];
+        byte last = (byte)'\n';
+        int count;
+        while ((count = await reader.BaseStream.ReadAsync(buffer).ConfigureAwait(false)) > 0)
+            last = buffer[count - 1];
+        return last != '\n';
+    }
+
+    internal async Task StageResolution(string path, string stages)
+    {
+        if (await ConflictStages(path) != stages)
+            throw new InvalidOperationException("The conflict changed. Cancel and reopen the editor.");
+        await git.Run("add", "--", path);
+    }
+
     public async Task<string> ConflictStages(string path)
     {
         var stages = await git.Run("ls-files", "--unmerged", "-z", "--", path);

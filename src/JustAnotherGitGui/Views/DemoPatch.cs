@@ -11,9 +11,10 @@ namespace JustAnotherGitGui.Views;
 internal static class DemoPatch
 {
     private static readonly FontFamily Mono = new("Cascadia Mono,Consolas,DejaVu Sans Mono,monospace");
-    public static Control Render(string patch, bool split)
+    public static Control Render(DemoFile file, bool preferSplit)
     {
-        var rows = PatchRow.Parse(patch, split).ToArray();
+        var split = preferSplit && file.CanSplit;
+        var rows = PatchRow.Parse(file.Patch, split).ToArray();
         var header = Text(rows[0].Left);
         header.Foreground = Brush.Parse("#79B2FF");
         var columns = new Grid { ColumnDefinitions = new ColumnDefinitions(split ? "*,*" : "*") };
@@ -24,7 +25,11 @@ internal static class DemoPatch
         {
             var pane = new StackPanel();
             foreach (var row in rows.Skip(1))
-                pane.Children.Add(PatchVisuals.Line(row, split, side == 1));
+            {
+                var line = !split ? PatchVisuals.RenderRow(row, split, false, file.CanSplit)
+                    : side == 0 ? PatchVisuals.Line(row.Left, row.Old) : PatchVisuals.Line(row.Right, row.New);
+                pane.Children.Add(line);
+            }
             var scroll = new ScrollViewer
             {
                 Content = pane, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,

@@ -24,9 +24,43 @@ public sealed class GitHub
     private const string ClientId = "Ov23liRh81zsShRFaA4r";
     private static readonly HttpClient DefaultClient = new(new HttpClientHandler { AllowAutoRedirect = false });
     private readonly HttpClient client;
-    public GitHub(HttpClient? client = null) => this.client = client ?? DefaultClient;
+    internal Func<GitCli, string[], string, Task> Push { get; }
 
-    public static bool IsHttps(string url) => Regex.IsMatch(url, @"^https://github\.com/[\w.-]+/[\w.-]+/?$", RegexOptions.IgnoreCase);
+    public GitHub(HttpClient? client = null, Func<GitCli, string[], string, Task>? push = null)
+    {
+        this.client = client ?? DefaultClient;
+        Push = push ?? ((git, args, token) => git.Execute(args, githubToken: token));
+    }
+
+    public static bool IsHttps(string url) =>
+        url.StartsWith("https://", StringComparison.OrdinalIgnoreCase) && RepositoryName(url) != null;
+
+    public static async Task<string?> GitToken(Repository repo, Account? account, bool push = false)
+    {
+        if (account == null || !await repo.HasOrigin()) return null;
+        var github = push ? (await repo.PushUrls()).Any(IsHttps) : IsHttps(await repo.Origin());
+        return github ? account.Token : null;
+    }
+
+    private static bool ValidName(string name) =>
+        Regex.IsMatch(name, @"\A[A-Za-z0-9_-]+/(?!\.{1,2}\z)[A-Za-z0-9_.-]+\z");
+
+    private static string? RepositoryName(string origin)
+    {
+        var match = Regex.Match(origin,
+            @"\A(?:https?://github\.com/|git@github\.com:|ssh://git@github\.com/)([^/]+/[^/]+?)(?:\.git)?/?\z",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        var name = match.Groups[1].Value;
+        return ValidName(name) ? name : null;
+    }
+
+    public static string PublishTarget(Account user, string input)
+    {
+        var name = input.Trim();
+        if (!name.Contains('/')) name = user.Login + "/" + name;
+        if (!ValidName(name)) throw new ArgumentException("Enter a repository name or organization/name.");
+        return name;
+    }
 
     private async Task<JsonElement> Request(string url, CancellationToken ct, HttpContent? body = null, Account? account = null)
     {
@@ -114,27 +148,45 @@ public sealed class GitHub
         for (int page = 1; ; page++)
         {
             var batch = await Request($"https://api.github.com/user/repos?sort=updated&per_page=100&page={page}", ct, account: user);
-            names.AddRange(batch.EnumerateArray().Select(x => x.GetProperty("full_name").GetString()!));
+            foreach (var item in batch.EnumerateArray())
+            {
+                var name = item.GetProperty("full_name").GetString();
+                if (name == null || !ValidName(name)) throw new InvalidDataException("Invalid GitHub repository name.");
+                names.Add(name);
+            }
             if (batch.GetArrayLength() < 100) return [.. names];
         }
     }
 
     public async Task<string> Create(Account user, string name, bool hidden, CancellationToken ct)
     {
-        var result = await Request("https://api.github.com/user/repos", ct,
-            System.Net.Http.Json.JsonContent.Create(new CreateRepository(name, hidden), GitHubJson.Default.CreateRepository), user);
-        return result.GetProperty("clone_url").GetString()!;
+        var target = PublishTarget(user, name);
+        var parts = target.Split('/');
+        var endpoint = parts[0].Equals(user.Login, StringComparison.OrdinalIgnoreCase)
+            ? "https://api.github.com/user/repos" : $"https://api.github.com/orgs/{parts[0]}/repos";
+        var result = await Request(endpoint, ct,
+            System.Net.Http.Json.JsonContent.Create(new CreateRepository(parts[1], hidden), GitHubJson.Default.CreateRepository), user);
+        // Check the actual destination and visibility before uploading any local history.
+        if (!result.TryGetProperty("private", out var visibility) ||
+            visibility.ValueKind != (hidden ? JsonValueKind.True : JsonValueKind.False))
+            throw new InvalidDataException("Check the new repository's visibility on GitHub. Nothing was pushed.");
+        var url = result.GetProperty("clone_url").GetString();
+        if (url == null || !url.Equals($"https://github.com/{target}.git", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException("Unexpected GitHub repository URL. Nothing was pushed.");
+        return url;
     }
 
     public async Task<string> PullRequest(Account? user, string origin, string branch, CancellationToken ct)
     {
-        var match = Regex.Match(origin, @"^(?:https://github\.com/|git@github\.com:)([\w.-]+)/([\w.-]+?)(?:\.git)?/?$");
-        if (!match.Success || branch == "(detached)") throw new ArgumentException("Select a branch with a GitHub origin.");
-        var owner = match.Groups[1].Value;
-        var repo = owner + "/" + match.Groups[2].Value;
-        var head = Uri.EscapeDataString(branch);
-        var list = await Request($"https://api.github.com/repos/{repo}/pulls?head={owner}:{head}", ct, account: user);
-        return list.GetArrayLength() > 0 ? $"https://github.com/{repo}/pull/{list[0].GetProperty("number").GetInt32()}"
-            : $"https://github.com/{repo}/compare/{head}?expand=1";
+        var repo = RepositoryName(origin);
+        if (repo == null || branch.Length == 0) throw new ArgumentException("Select a branch with a GitHub origin.");
+        var api = $"https://api.github.com/repos/{repo}";
+        var head = Uri.EscapeDataString(repo.Split('/')[0] + ":" + branch);
+        var list = await Request($"{api}/pulls?state=open&head={head}", ct, account: user);
+        if (list.GetArrayLength() > 0) return $"https://github.com/{repo}/pull/{list[0].GetProperty("number").GetInt32()}";
+        var info = await Request(api, ct, account: user);
+        var target = info.GetProperty("default_branch").GetString();
+        if (string.IsNullOrWhiteSpace(target)) throw new InvalidDataException("Missing default branch on GitHub.");
+        return $"https://github.com/{repo}/compare/{Uri.EscapeDataString(target)}...{Uri.EscapeDataString(branch)}?quick_pull=1";
     }
 }

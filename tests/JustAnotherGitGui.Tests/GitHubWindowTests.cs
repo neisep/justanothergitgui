@@ -294,16 +294,158 @@ public sealed partial class WindowTests
     }
 
     [Theory]
-    [InlineData(true, false)]
-    [InlineData(false, false)]
-    [InlineData(true, true)]
-    public async Task PublishReviewsInitialCommitAndVisibility(bool hidden, bool changeAfterReview)
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task PullChecksTheDisplayedBranchAndCommit(bool switchBranch)
+    {
+        using var box = new Sandbox();
+        await box.Init();
+        var remote = Path.Combine(box.Folder, "remote.git");
+        await box.Git.Run("init", "--bare", "-b", "main", remote);
+        await box.Repo.AddOrigin(remote);
+        await box.Git.Run("commit", "--allow-empty", "-m", "base");
+        var first = (await box.Repo.Status()).Head;
+        await box.Repo.Push();
+        await box.Git.Run("switch", "-c", "topic");
+        await box.Git.Run("commit", "--allow-empty", "-m", "next");
+        await box.Repo.Push();
+        await box.Git.Run("switch", "main");
+        await box.Git.Run("branch", "-f", "topic", "main");
+        await Session.Value.Dispatch(async () =>
+        {
+            var vm = new MainViewModel(box.Storage);
+            var view = new MainWindow { DataContext = vm };
+            view.Show();
+            try
+            {
+                await vm.Start(box.Root);
+                vm.Configure(vm.Settings with { AutoRefreshOnFocus = false });
+                if (switchBranch) await box.Git.Run("switch", "topic");
+                else await box.Git.Run("commit", "--allow-empty", "-m", "elsewhere");
+                Assert.Equal("main", vm.Branch);
+                Assert.Equal(first, vm.State.Head);
+                Press(view, "PullButton");
+                await Until(() => !vm.Busy);
+                Assert.True(vm.Failed);
+                Assert.Contains("changed", vm.Message);
+                Assert.Equal(first, (await box.Git.Run("rev-parse", "topic")).Trim());
+                Assert.Equal((await box.Repo.Status()).Head, vm.State.Head);
+                Assert.Equal(switchBranch ? "topic" : "main", vm.Branch);
+            }
+            finally { view.Close(); }
+            return true;
+        }, CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(20));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task PullRequestDistinguishesDetachedHeadFromLiteralBranchName(bool detached)
+    {
+        using var sandbox = new Sandbox();
+        await sandbox.Init();
+        await sandbox.Git.Run("commit", "--allow-empty", "-m", "base");
+        await sandbox.Git.Run("switch", "-c", "(detached)");
+        if (detached) await sandbox.Git.Run("switch", "--detach");
+        await sandbox.Repo.AddOrigin(PublishUrl);
+        var mock = new GitHubTests.Mock("""[{"number":42}]""");
+        using var http = new HttpClient(mock);
+        await Session.Value.Dispatch(async () =>
+        {
+            var vm = new MainViewModel(sandbox.Storage, new TestAccounts());
+            var urls = new List<string>();
+            var view = new MainWindow(new GitHub(http), urls.Add) { DataContext = vm };
+            view.Show();
+            try
+            {
+                await vm.Start(sandbox.Root);
+                await vm.SignIn(new Account("private-token", "test"), false, default);
+                Assert.Equal(detached, vm.State.IsDetached);
+                OpenGitHub(view, "PullRequestAction");
+                await Until(() => !vm.Busy);
+                if (detached)
+                {
+                    Assert.True(vm.Failed);
+                    Assert.Contains("local branch", vm.Message);
+                    Assert.Empty(urls);
+                    Assert.Empty(mock.Paths);
+                }
+                else
+                {
+                    Assert.False(vm.Failed, vm.Message);
+                    Assert.Contains("test%3A%28detached%29", Assert.Single(mock.Paths));
+                    Assert.Equal("https://github.com/test/repo/pull/42", Assert.Single(urls));
+                }
+                return true;
+            }
+            finally { view.Close(); }
+        }, CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(20));
+    }
+
+    [Theory]
+    [InlineData("  ", "initial", false, "repository name")]
+    [InlineData("bad/../name", "initial", false, "repository name")]
+    [InlineData("repo", "   ", false, "commit summary")]
+    [InlineData("repo", "initial", true, "already has an origin")]
+    public async Task PublishRejectsInvalidInputBeforeCreatingOrCommitting(string name, string summary, bool origin, string error)
+    {
+        using var sandbox = new Sandbox();
+        if (origin)
+        {
+            await sandbox.Init();
+            await sandbox.Repo.AddOrigin(Path.Combine(sandbox.Folder, "existing"));
+        }
+        sandbox.Write("readme", "unpublished");
+        var mock = new GitHubTests.Mock();
+        using var http = new HttpClient(mock);
+        await Session.Value.Dispatch(async () =>
+        {
+            var vm = new MainViewModel(sandbox.Storage, new TestAccounts());
+            var view = new MainWindow(new GitHub(http), _ => throw new InvalidOperationException("Unexpected browser"),
+                _ => Task.FromResult<string?>(sandbox.Root)) { DataContext = vm };
+            view.Show();
+            await vm.Start(null);
+            await vm.SignIn(new Account("private-token", "test"), false, default);
+            OpenGitHub(view);
+            await Answer(view, "GitHub · test", "Publish folder");
+            await Answer(view, "Publish " + sandbox.Root, "Review", dialog =>
+            {
+                var inputs = dialog.GetLogicalDescendants().OfType<TextBox>().ToArray();
+                inputs[0].Text = name;
+                inputs[1].Text = summary;
+            });
+            await Until(() => !vm.Busy);
+            Assert.True(vm.Failed);
+            Assert.Contains(error, vm.Message);
+            Assert.Empty(mock.Paths);
+            if (origin)
+            {
+                Assert.Equal("(initial)", (await sandbox.Repo.Status()).Head);
+                Assert.Equal(Path.Combine(sandbox.Folder, "existing"), await sandbox.Repo.Origin());
+            }
+            else Assert.False(Path.Exists(Path.Combine(sandbox.Root, ".git")));
+            view.Close();
+            return true;
+        }, CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(20));
+    }
+
+    [Theory]
+    [InlineData(true, false, false)]
+    [InlineData(false, false, false)]
+    [InlineData(true, true, false)]
+    [InlineData(true, false, true)]
+    public async Task PublishReviewsInitialCommitAndVisibility(bool hidden, bool changeAfterReview, bool cleanHead)
     {
         using var sandbox = new Sandbox();
         await sandbox.Init();
         sandbox.Write(".gitignore", "excluded\n");
         sandbox.Write("excluded", "local only");
         sandbox.Write("readme", "reviewed");
+        if (cleanHead)
+        {
+            await sandbox.Repo.Stage();
+            await sandbox.Repo.Commit("Existing history", "", false);
+        }
         const string url = "https://github.com/test/repo.git";
         var remote = Path.Combine(sandbox.Folder, "bare.git").Replace('\\', '/');
         await sandbox.Git.Run("init", "--bare", "-b", "main", remote);
@@ -311,17 +453,15 @@ public sealed partial class WindowTests
         await sandbox.Git.Run("config", "protocol.allow", "never");
         await sandbox.Git.Run("config", "protocol.file.allow", "always");
         await sandbox.Git.Run("config", "protocol.https.allow", "never");
-        var rewrite = $"url.{remote}.insteadOf";
-        await sandbox.Git.Run("config", rewrite, url);
-        Assert.Equal(remote, (await sandbox.Git.Run("ls-remote", "--get-url", url)).Trim());
         var mock = new GitHubTests.Mock(GitHubTests.Device, """{"access_token":"private-token"}""",
-            """{"login":"test"}""", """{"clone_url":"https://github.com/test/repo.git"}""", """[{"number":42}]""", "[]");
+            """{"login":"test"}""", System.Text.Json.JsonSerializer.Serialize(new { clone_url = url, @private = hidden }),
+            """[{"number":42}]""", "[]", """{"default_branch":"release"}""");
         using var http = new HttpClient(mock);
         await Session.Value.Dispatch(async () =>
         {
             var vm = new MainViewModel(sandbox.Storage, new TestAccounts());
             var urls = new List<string>();
-            var view = new MainWindow(new GitHub(http), urls.Add, _ => Task.FromResult<string?>(sandbox.Root)) { DataContext = vm };
+            var view = new MainWindow(LocalPublisher(http, url, remote), urls.Add, _ => Task.FromResult<string?>(sandbox.Root)) { DataContext = vm };
             view.Show();
             await vm.Start(null);
             OpenGitHub(view);
@@ -340,7 +480,8 @@ public sealed partial class WindowTests
             {
                 Assert.Equal(800, dialog.Width);
                 var files = Assert.Single(dialog.GetLogicalDescendants().OfType<ListBox>());
-                Assert.Equal(new[] { ".gitignore", "readme" }, files.Items.Cast<string>().Order());
+                if (cleanHead) Assert.Empty(files.Items);
+                else Assert.Equal(new[] { ".gitignore", "readme" }, files.Items.Cast<string>().Order());
                 if (changeAfterReview) sandbox.Write("readme", "late edit");
             });
             await Until(() => !vm.Busy);
@@ -357,20 +498,22 @@ public sealed partial class WindowTests
                 Assert.False(vm.Failed, vm.Message);
                 Assert.Equal(hidden, mock.Created.GetProperty("private").GetBoolean());
                 Assert.Equal("repo", mock.Created.GetProperty("name").GetString());
-                Assert.Equal("Initial commit", Assert.Single(vm.History).Summary);
+                Assert.Equal(cleanHead ? "Existing history" : "Initial commit", Assert.Single(vm.History).Summary);
                 var origin = new GitCli(remote);
                 Assert.Equal("reviewed", await origin.Run("show", "main:readme"));
                 Assert.DoesNotContain("excluded", await origin.Run("ls-tree", "--name-only", "main"));
                 Assert.Equal("+0 -0", vm.Tracking);
                 Assert.DoesNotContain("private-token", File.ReadAllText(Path.Combine(sandbox.Root, ".git/config")));
-                await sandbox.Git.Run("config", "--unset", rewrite);
+                Assert.Equal(url, await sandbox.Repo.Origin());
+                Assert.Equal("origin/main", vm.State.Upstream);
+                Assert.Equal(vm.State.Head, (await origin.Run("rev-parse", "refs/heads/main")).Trim());
                 await Idle(vm);
                 OpenGitHub(view, "PullRequestAction");
                 await Idle(vm);
                 Assert.Equal("https://github.com/test/repo/pull/42", urls.Last());
                 OpenGitHub(view, "PullRequestAction");
                 await Idle(vm);
-                Assert.Equal("https://github.com/test/repo/compare/main?expand=1", urls.Last());
+                Assert.Equal("https://github.com/test/repo/compare/release...main?quick_pull=1", urls.Last());
             }
             Assert.DoesNotContain(vm.Log, entry => entry.Contains("private-token"));
             view.Close();

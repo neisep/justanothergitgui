@@ -24,7 +24,7 @@ public partial class HistoryView : UserControl
             if (model != null) model.SelectedFile = file;
         };
         FilePreview.ItemTemplate = new FuncDataTemplate<PatchRow>((row, _) => row == null ? null :
-            PatchVisuals.RenderRow(row, DataContext is HistoryViewModel { Split: true }, false));
+            PatchVisuals.RenderRow(row, model?.Split == true, false, model?.SelectedFile?.CanSplit == true));
         CommitRows.SelectionChanged += (_, _) =>
         {
             if (CommitRows.SelectedItem is GraphRow row) CommitRows.ScrollIntoView(row);

@@ -82,6 +82,302 @@ public sealed partial class WindowTests
     }
 
     [Fact]
+    public async Task SmallDesktopKeepsPushCountAndCommitButtonInView()
+    {
+        using var sandbox = new Sandbox();
+        await sandbox.Init();
+        await sandbox.Git.Run("commit", "--allow-empty", "-m", "Unpublished");
+        await sandbox.Git.Run("switch", "-c", "feature/keep-long-branch-names-out-of-the-toolbar-actions");
+        sandbox.Write("file.txt", "ready");
+        await sandbox.Repo.Stage();
+        var path = Path.Combine(sandbox.Folder, "a-long-repository-name-that-must-fit-in-the-toolbar");
+        Directory.Move(sandbox.Root, path);
+        await Session.Value.Dispatch(async () =>
+        {
+            var vm = new MainViewModel(sandbox.Storage);
+            var view = new MainWindow { DataContext = vm, Width = 960, Height = 620 };
+            view.Show();
+            try
+            {
+                await vm.Start(path);
+                vm.Summary = "Keep the commit form accessible";
+                Capture(view, "small-desktop");
+                Assert.Equal(960, view.ClientSize.Width);
+                var badge = view.FindControl<Border>("PushBadge")!;
+                Assert.Equal("1", Assert.IsType<TextBlock>(badge.Child).Text);
+                foreach (var control in new Control[] { badge, view.FindControl<Button>("MoreButton")!,
+                             view.FindControl<Button>("CommitButton")! })
+                {
+                    Assert.True(control.IsEffectivelyVisible && control.IsEffectivelyEnabled);
+                    var top = control.TranslatePoint(default, view)!.Value;
+                    Assert.InRange(top.X, 0, view.ClientSize.Width - control.Bounds.Width);
+                    Assert.InRange(top.Y, 0, view.ClientSize.Height - control.Bounds.Height);
+                }
+            }
+            finally { view.Close(); }
+            return true;
+        }, CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(20));
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task SplitDiffKeepsColumnsAlignedWithLongLines(bool existing, bool replacement)
+    {
+        using var sandbox = new Sandbox();
+        await sandbox.Init();
+        var paragraph = new string('x', 240);
+        if (existing)
+        {
+            // Filling an existing empty file is still a modification, even with only '+' lines.
+            sandbox.Write("README.md", replacement ? $"# Before\n{paragraph}A\nshort\n" : "");
+            await sandbox.Repo.Stage();
+        }
+        sandbox.Write("README.md", $"# After\nshort text\n{paragraph}B\n");
+        await Session.Value.Dispatch(async () =>
+        {
+            var vm = new MainViewModel(sandbox.Storage);
+            var view = new MainWindow { DataContext = vm, Width = 1050, Height = 620 };
+            view.Show();
+            try
+            {
+                await vm.Start(sandbox.Root);
+                await Until(() => vm.Rows.Length > 0);
+                var patch = view.FindControl<ListBox>("Patch")!;
+                IEnumerable<TextBlock> Labels(int row) => patch.ContainerFromIndex(row)!.GetVisualDescendants().OfType<TextBlock>();
+                TextBlock Label(int row, string text) => Labels(row).Single(t => t.Text == text);
+                Point Position(TextBlock label) => label.TranslatePoint(default, patch)!.Value;
+
+                var sampleName = replacement ? "replacement" : existing ? "insertions" : "new";
+                Capture(view, $"diff-split-{sampleName}");
+                var scroll = patch.GetVisualDescendants().OfType<ScrollViewer>().Single();
+                void CheckColumns()
+                {
+                    var newColumn = existing ? scroll.Viewport.Width / 2 : 0;
+                    for (var i = 1; i <= 3; i++)
+                    {
+                        var numbers = Labels(i).Where(t => t.Text == i.ToString()).ToArray();
+                        Assert.Equal(replacement ? 2 : 1, numbers.Length);
+                        Assert.InRange(Position(numbers[^1]).X, newColumn - 1, newColumn + 1);
+                        if (replacement) Assert.InRange(Position(numbers[0]).X, 0, 1);
+                    }
+                }
+                CheckColumns();
+                Assert.True(scroll.Extent.Width > scroll.Viewport.Width);
+                scroll.Offset = new Vector(scroll.Extent.Width - scroll.Viewport.Width, 0);
+                Capture(view, $"diff-scrolled-{sampleName}");
+                using var frame = view.GetLastRenderedFrame()!;
+                using var pixels = frame.Lock();
+                Assert.Equal(32, pixels.Format.BitsPerPixel);
+                var stride = pixels.RowBytes / sizeof(int);
+                var colors = new int[stride * pixels.Size.Height];
+                System.Runtime.InteropServices.Marshal.Copy(pixels.Address, colors, 0, colors.Length);
+                void CheckEnd(TextBlock text, double edge)
+                {
+                    Assert.InRange(Position(text).X + text.DesiredSize.Width, edge - 2, edge + 1);
+                    // A stale clip can hide a correctly positioned line. Look for glyphs
+                    // near the end without relying on a particular font or theme color.
+                    var end = text.TranslatePoint(new Point(text.DesiredSize.Width, 0), view)!.Value;
+                    var pixel = PixelPoint.FromPoint(end, view.RenderScaling);
+                    var sample = Enumerable.Range(pixel.Y, (int)(text.Bounds.Height * view.RenderScaling))
+                        .SelectMany(y => new ArraySegment<int>(colors, y * stride + pixel.X - 30, 20));
+                    Assert.Equal(2, sample.Distinct().Take(2).Count());
+                }
+                CheckEnd(Label(3, paragraph + "B"), scroll.Viewport.Width);
+                if (replacement) CheckEnd(Label(2, paragraph + "A"), scroll.Viewport.Width / 2);
+
+                vm.Wrap = true;
+                view.Width = 1440;
+                Capture(view, $"diff-wrap-{sampleName}");
+                CheckColumns();
+                Assert.Equal(0, scroll.Offset.X);
+                Assert.True(scroll.Extent.Width <= scroll.Viewport.Width);
+                var wrapped = Label(3, paragraph + "B");
+                Assert.True(wrapped.Bounds.Height > Label(1, "# After").Bounds.Height);
+                Assert.Equal(Position(wrapped).Y, Position(Label(3, "+")).Y);
+                Assert.All(Labels(3).Where(t => t.Text == "3"), n => Assert.Equal(Position(wrapped).Y, Position(n).Y));
+            }
+            finally { view.Close(); }
+            return true;
+        }, CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(20));
+    }
+
+    [Fact]
+    public async Task AddedAndDeletedFilesUseFullWidthAndKeepTheComparisonMode()
+    {
+        using var sandbox = new Sandbox();
+        await sandbox.Init();
+        sandbox.Write("removed.md", "removed\n");
+        sandbox.Write("gone.md", "gone\n");
+        await sandbox.Repo.Stage();
+        await sandbox.Repo.Commit("Initial files", "", false);
+        File.Delete(Path.Combine(sandbox.Root, "removed.md"));
+        File.Delete(Path.Combine(sandbox.Root, "gone.md"));
+        sandbox.Write("README.md", "staged\n");
+        await sandbox.Repo.Stage("README.md", "gone.md");
+        sandbox.Write("README.md", "working\n");
+        sandbox.Write("fresh.md", "fresh\n");
+        await Session.Value.Dispatch(async () =>
+        {
+            var vm = new MainViewModel(sandbox.Storage);
+            var view = new MainWindow { DataContext = vm };
+            view.Show();
+            try
+            {
+                await vm.Start(sandbox.Root);
+                var patch = view.FindControl<ListBox>("Patch")!;
+                var mode = view.GetVisualDescendants().OfType<Button>().Single(b => b.Command == vm.ToggleSplitCommand);
+                var modified = vm.Pending.Single(f => f.Path == "README.md");
+                var files = new[]
+                {
+                    (vm.Pending.Single(f => f.Code == '?'), "+", "fresh"),
+                    (vm.Staged.Single(f => f.Code == 'A'), "+", "staged"),
+                    (vm.Pending.Single(f => f.Code == 'D'), "-", "removed"),
+                    (vm.Staged.Single(f => f.Code == 'D'), "-", "gone")
+                };
+                foreach (var split in new[] { true, false })
+                {
+                    if (vm.Split != split) vm.ToggleSplitCommand.Execute(null);
+                    foreach (var (file, marker, content) in files)
+                    {
+                        vm.Selected = file;
+                        await Until(() => vm.Rows.Any(r => r.Left == marker + content || r.Right == marker + content));
+                        Capture(view, $"diff-{file.Status}-{file.Staged}-{split}");
+                        Assert.False(mode.IsVisible);
+                        Assert.Equal(split, vm.Split);
+                        CheckFullWidthLine(patch, marker, content);
+                    }
+
+                    vm.Selected = modified;
+                    await Until(() => vm.Rows.Any(r => r.Added));
+                    view.UpdateLayout();
+                    Assert.True(mode.IsVisible);
+                    Assert.Equal(split, vm.Split);
+                    Assert.Equal(split ? 2 : 3, vm.Rows.Length);
+                }
+                vm.Selected = null;
+                view.UpdateLayout();
+                Assert.False(mode.IsVisible);
+            }
+            finally { view.Close(); }
+            return true;
+        }, CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(25));
+    }
+
+    private static void CheckFullWidthLine(ListBox patch, string marker, string content)
+    {
+        var labels = patch.ContainerFromIndex(1)!.GetVisualDescendants().OfType<TextBlock>().ToArray();
+        var number = Assert.Single(labels, t => t.Text == "1");
+        Assert.InRange(number.TranslatePoint(default, patch)!.Value.X, 0, 1);
+        Assert.Contains(labels, t => t.Text == marker);
+        var text = Assert.Single(labels, t => t.Text == content);
+        var end = text.TranslatePoint(new Point(text.Bounds.Width, 0), patch)!.Value.X;
+        Assert.InRange(end, patch.Bounds.Width - 1, patch.Bounds.Width + 1);
+    }
+
+    [Fact]
+    public async Task DiffOptionsRevealPatchMetadataWithoutChangingTheSelection()
+    {
+        using var sandbox = new Sandbox();
+        await sandbox.Init();
+        sandbox.Write("file.txt", "before\n");
+        await sandbox.Repo.Stage();
+        await sandbox.Repo.Commit("Initial file", "", false);
+        sandbox.Write("file.txt", "after\n");
+        await Session.Value.Dispatch(async () =>
+        {
+            var vm = new MainViewModel(sandbox.Storage);
+            var view = new MainWindow { DataContext = vm };
+            view.Show();
+            try
+            {
+                await vm.Start(sandbox.Root);
+                await Until(() => vm.Rows.Length > 0);
+                var selected = vm.Selected;
+                var collapsed = vm.Rows;
+                Assert.StartsWith("@@ ", collapsed[0].Left);
+                var options = view.FindControl<Button>("DiffOptions")!;
+                var popup = Assert.IsType<Flyout>(options.Flyout);
+                popup.ShowAt(options);
+                var toggle = Assert.IsType<StackPanel>(popup.Content).Children.OfType<CheckBox>()
+                    .Single(c => Equals(c.Content, "Show patch metadata"));
+                Assert.False(toggle.IsChecked);
+                toggle.IsChecked = true;
+                Assert.StartsWith("diff --git a/file.txt b/file.txt", vm.Rows[0].Left);
+                Assert.Contains(vm.Rows, row => row.Left == "--- a/file.txt");
+                Assert.Contains(vm.Rows, row => row.Left == "+++ b/file.txt");
+                Assert.Equal(collapsed, vm.Rows.TakeLast(collapsed.Length));
+                toggle.IsChecked = false;
+                Assert.Equal(collapsed, vm.Rows);
+                Assert.Same(selected, vm.Selected);
+                popup.Hide();
+            }
+            finally { view.Close(); }
+            return true;
+        }, CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(25));
+    }
+
+    [Fact]
+    public async Task FilteredActionsExplainHiddenFilesAndCommitRequirements()
+    {
+        using var sandbox = new Sandbox();
+        await sandbox.Init();
+        sandbox.Write("src/Example.cs", "example");
+        sandbox.Write("hidden.txt", "hidden");
+        await Session.Value.Dispatch(async () =>
+        {
+            var vm = new MainViewModel(sandbox.Storage);
+            var view = new MainWindow { DataContext = vm, Width = 1050, Height = 620 };
+            view.Show();
+            try
+            {
+                await vm.Start(sandbox.Root);
+                var stage = view.FindControl<Button>("StageVisible")!;
+                var unstage = view.FindControl<Button>("UnstageVisible")!;
+                var commit = view.FindControl<Button>("CommitButton")!;
+                Assert.False(commit.IsEffectivelyEnabled);
+                Assert.True(ToolTip.GetShowOnDisabled(commit));
+                Assert.Equal("Stage files to include in this commit.", ToolTip.GetTip(commit));
+                vm.Filter = "SRC/";
+                Assert.True(stage.IsEffectivelyEnabled);
+                Assert.Equal("1/2", vm.PendingCount);
+                Assert.Contains("Hidden files", Assert.IsType<string>(ToolTip.GetTip(stage)));
+                stage.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+                await Idle(vm);
+                Assert.Equal("src/Example.cs", Assert.Single(vm.Staged).Path);
+                Assert.False(stage.IsEffectivelyEnabled);
+                Assert.True(unstage.IsEffectivelyEnabled);
+                Assert.Equal("Enter a commit summary.", ToolTip.GetTip(commit));
+                var form = commit.GetVisualAncestors().OfType<StackPanel>().First();
+                var labels = form.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text).ToArray();
+                Assert.Contains("1 staged", labels);
+                Assert.DoesNotContain("Example.cs", labels);
+                Assert.DoesNotContain("hidden.txt", labels);
+                vm.Filter = "missing";
+                Assert.False(stage.IsEffectivelyEnabled);
+                Assert.False(unstage.IsEffectivelyEnabled);
+                Assert.Equal("0/1", vm.IndexCount);
+                Assert.Equal("1 staged · 1 hidden", vm.CommitCount);
+                vm.Summary = "Add example";
+                Assert.True(commit.IsEffectivelyEnabled);
+                Assert.Contains("hidden by the filter", Assert.IsType<string>(ToolTip.GetTip(commit)));
+                Capture(view, "filtered-compact");
+                var point = commit.TranslatePoint(new Point(commit.Bounds.Width / 2, commit.Bounds.Height / 2), view)!.Value;
+                view.MouseMove(point);
+                view.MouseDown(point, MouseButton.Left);
+                view.MouseUp(point, MouseButton.Left);
+                await Idle(vm);
+                Assert.Equal("Add example", Assert.Single(vm.History).Summary);
+                Assert.Equal("example", await sandbox.Git.Run("show", "HEAD:src/Example.cs"));
+                Assert.Equal("hidden.txt", Assert.Single((await sandbox.Repo.Status()).Changes).Path);
+            }
+            finally { view.Close(); }
+            return true;
+        }, CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(25));
+    }
+
+    [Fact]
     public async Task FileListFollowsRapidMouseAndKeyboardSelectionAndStagesOnlySelectedPaths()
     {
         using var sandbox = new Sandbox();
@@ -591,8 +887,19 @@ public sealed partial class WindowTests
             Capture(view, "live-history");
             Assert.True(preview.IsEffectivelyVisible);
             Assert.Equal(1, commits.SelectedIndex);
+            var mode = preview.FindControl<Button>("DiffMode")!;
+            var patch = preview.FindControl<ListBox>("FilePreview")!;
+            Assert.False(mode.IsVisible);
+            CheckFullWidthLine(patch, "+", "initial");
+            graph.Split = true;
+            Capture(view, "history-added");
+            CheckFullWidthLine(patch, "+", "initial");
             commits.SelectedIndex = 0;
             await HistoryTests.WaitUntil(() => files.ItemCount == 2);
+            await HistoryTests.WaitUntil(() => graph.Rows.Any(r => r.Right == "+committed"));
+            Assert.True(mode.IsVisible);
+            Assert.True(graph.Split);
+            graph.ToggleModeCommand.Execute(null);
             files.SelectedIndex = 1;
             files.SelectedIndex = 0;
             files.SelectedIndex = 1;
@@ -682,6 +989,17 @@ public sealed partial class WindowTests
         Assert.InRange(sidebar.Bounds.Width, 300, 305);
         Assert.True(diff.Bounds.Width > 1100);
         Assert.Equal(184, history.Bounds.Height);
+
+        var mode = view.GetVisualDescendants().OfType<Button>().Single(b => b.Command == vm.ToggleSplitCommand);
+        var original = vm.Selected!;
+        vm.Select(vm.Pending.Single(i => i.File.IsNew).File);
+        Capture(view, "demo-added");
+        Assert.False(mode.IsVisible);
+        var number = diff.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Text == "1");
+        Assert.InRange(number.TranslatePoint(default, diff)!.Value.X, 0, 1);
+        vm.Select(original);
+        Assert.True(mode.IsVisible);
+        Assert.True(vm.Split);
 
         vm.Summary = "feat: read status asynchronously";
         vm.Description = "Keep the workspace responsive.";
@@ -909,6 +1227,14 @@ public sealed partial class WindowTests
                 Assert.Equal(left.Bounds.Height, right.Bounds.Height);
                 Assert.True(left.Bounds.Width + right.Bounds.Width >= bottom.Bounds.Width - 5);
                 Assert.True(bottom.Bounds.Y >= editor.FindControl<Grid>("Sources")!.Bounds.Bottom);
+                foreach (var element in new Control[] { left, right, bottom, save, editor.FindControl<Button>("Progress")!,
+                    editor.FindControl<TextBlock>("Position")! })
+                {
+                    var origin = element.TranslatePoint(default, view)!.Value;
+                    Assert.True(element.IsEffectivelyVisible && element.Bounds.Width > 0 && element.Bounds.Height > 0);
+                    Assert.InRange(origin.X, 0, view.Bounds.Width - element.Bounds.Width);
+                    Assert.InRange(origin.Y, 0, view.Bounds.Height - element.Bounds.Height);
+                }
 
                 Pick("Current1").IsChecked = true;
                 Assert.Contains("local A\nlocal B\n", editor.Result);
@@ -1081,10 +1407,20 @@ public sealed partial class WindowTests
             async Task Answer(string action, Action? before = null)
             {
                 menu.Flyout!.ShowAt(menu);
-                view.FindControl<Button>("DiscardFile")!.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+                var file = vm.Selected!;
+                var discard = view.FindControl<Button>("DiscardFile")!;
+                Assert.Equal(file.Code is '?' or 'A' ? "Delete file…" : "Discard changes…", discard.Content);
+                discard.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
                 await Until(() => view.OwnedWindows.Count > 0);
                 Assert.False(menu.Flyout.IsOpen);
                 var dialog = Assert.Single(view.OwnedWindows);
+                if (file.IsNew)
+                {
+                    var message = dialog.GetLogicalDescendants().OfType<TextBlock>()
+                        .Single(t => t.Text?.Contains(file.Path) == true).Text!;
+                    Assert.Contains("from disk", message);
+                    Assert.Equal(file.Staged, message.Contains("remove its staged copy"));
+                }
                 var button = dialog.GetLogicalDescendants().OfType<Button>().Single(b => Equals(b.Content, action));
                 Assert.False(button.IsDefault);
                 before?.Invoke();
@@ -1108,12 +1444,21 @@ public sealed partial class WindowTests
             Assert.Empty(vm.State.Changes);
 
             var extra = sandbox.Write("extra", "temporary");
+            var staged = sandbox.Write("new-staged", "keep until confirmed");
+            await sandbox.Repo.Stage("new-staged");
             await vm.Reload();
+            vm.Selected = Assert.Single(vm.Pending);
             await Answer("Cancel");
             Assert.True(File.Exists(extra));
             await Answer("Delete");
             Assert.False(vm.Failed, vm.Message);
             Assert.False(File.Exists(extra));
+            vm.Selected = Assert.Single(vm.Staged);
+            await Answer("Cancel");
+            Assert.Equal("keep until confirmed", await sandbox.Git.Run("show", ":new-staged"));
+            await Answer("Delete");
+            Assert.False(vm.Failed, vm.Message);
+            Assert.False(File.Exists(staged));
             Assert.Empty(vm.State.Changes);
             await Until(() => view.IsActive);
             Assert.Equal(1, vm.Log.Count(l => l.EndsWith("Refresh…", StringComparison.Ordinal)));

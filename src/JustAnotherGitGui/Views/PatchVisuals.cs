@@ -28,7 +28,7 @@ internal static class PatchVisuals
         Text = text, FontFamily = Mono, FontSize = 12, VerticalAlignment = VerticalAlignment.Center
     };
 
-    internal static Control RenderRow(PatchRow row, bool split, bool wrap)
+    internal static Control RenderRow(PatchRow row, bool split, bool wrap, bool canSplit = true)
     {
         if (row.Header)
         {
@@ -37,21 +37,75 @@ internal static class PatchVisuals
             if (wrap) title.TextWrapping = TextWrapping.Wrap;
             return new Border { Background = TitleBackground, Padding = new Thickness(16, 5), Child = title };
         }
-        if (!split) return Line(row, false, false, wrap);
-        var pair = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*") };
-        var right = Line(row, true, true, wrap);
-        Grid.SetColumn(right, 1);
-        pair.Children.Add(Line(row, true, false, wrap));
-        pair.Children.Add(right);
-        pair.Children.Add(new Border { Background = Divider, Width = 1, HorizontalAlignment = HorizontalAlignment.Right });
-        return pair;
+        // The file status decides whether a comparison is possible. An ordinary
+        // modification can also contain a hunk with only '+' or only '-' lines.
+        if (!canSplit && row.Added != row.Deleted)
+        {
+            var text = row.Left.Length == 0 ? row.Right : row.Left;
+            return Line(text, row.Added ? row.New : row.Old, wrap);
+        }
+        return split ? new SplitRow(row, wrap) : Line(row.Left, row.Old, wrap, secondNumber: row.New);
     }
 
-    internal static Control Line(PatchRow row, bool split, bool right, bool wrap = false)
+    // The list measures unwrapped lines with infinite width. Split the visible
+    // viewport instead, so the two sides scroll together around a fixed divider.
+    private sealed class SplitRow : Panel
     {
-        var text = right ? row.Right : row.Left;
+        private readonly Control left;
+        private readonly Control right;
+        private readonly Border divider = new() { Background = Divider };
+        private Rect viewport;
+
+        public SplitRow(PatchRow row, bool wrap)
+        {
+            left = Line(row.Left, row.Old, wrap);
+            right = Line(row.Right, row.New, wrap);
+            Children.Add(left);
+            Children.Add(right);
+            Children.Add(divider);
+            if (!wrap) EffectiveViewportChanged += ViewportChanged;
+        }
+
+        private void ViewportChanged(object? sender, EffectiveViewportChangedEventArgs e)
+        {
+            var next = e.EffectiveViewport;
+            if (next.Width != viewport.Width) InvalidateMeasure();
+            else if (next.X != viewport.X) InvalidateArrange();
+            viewport = next;
+        }
+
+        protected override Size MeasureOverride(Size availableSize)
+        {
+            var column = new Size(availableSize.Width / 2, availableSize.Height);
+            left.Measure(column);
+            right.Measure(column);
+            divider.Measure(column);
+            // Only the overflow of the wider side needs horizontal scroll space.
+            var width = double.IsInfinity(availableSize.Width)
+                ? viewport.Width / 2 + Math.Max(left.DesiredSize.Width, right.DesiredSize.Width)
+                : availableSize.Width;
+            return new Size(width, Math.Max(left.DesiredSize.Height, right.DesiredSize.Height));
+        }
+
+        protected override Size ArrangeOverride(Size finalSize)
+        {
+            var half = (viewport.Width > 0 ? Math.Min(viewport.Width, finalSize.Width) : finalSize.Width) / 2;
+            var width = finalSize.Width - half;
+            // Replace the clip on scroll so the compositor sees the new rectangle.
+            left.Clip = right.Clip = width > half
+                ? new RectangleGeometry(new Rect(viewport.X, 0, half, finalSize.Height))
+                : null;
+            left.Arrange(new Rect(0, 0, width, finalSize.Height));
+            right.Arrange(new Rect(half, 0, width, finalSize.Height));
+            divider.Arrange(new Rect(viewport.X + half - 1, 0, 1, finalSize.Height));
+            return finalSize;
+        }
+    }
+
+    internal static Control Line(string text, string lineNumber, bool wrap = false, string? secondNumber = null)
+    {
         // An unpaired line only needs the space for its opposite gutter.
-        if (split && text.Length == 0) return new Border { MinWidth = 34, MinHeight = 22.2 };
+        if (text.Length == 0) return new Border { MinWidth = 34, MinHeight = 22.2 };
         var added = text.StartsWith('+');
         var removed = text.StartsWith('-');
         var line = new DockPanel
@@ -59,29 +113,36 @@ internal static class PatchVisuals
             MinHeight = 22.2,
             Background = added ? Added : removed ? Removed : null
         };
+        TextBlock Cell(string value)
+        {
+            var cell = Text(value);
+            if (wrap)
+            {
+                cell.VerticalAlignment = VerticalAlignment.Top;
+                cell.Margin = new Thickness(0, 4);
+            }
+            line.Children.Add(cell);
+            return cell;
+        }
         void Number(string value)
         {
-            var number = Text(value);
+            var number = Cell(value);
             number.Foreground = Muted;
             number.Width = value.Length > 3 ? 55 : 34;
             number.Padding = new Thickness(0, 0, 10, 0);
             number.TextAlignment = TextAlignment.Right;
-            line.Children.Add(number);
         }
-        if (!right) Number(row.Old);
-        if (!split || right) Number(row.New);
-        if (text.Length == 0) return line;
+        Number(lineNumber);
+        if (secondNumber != null) Number(secondNumber);
 
-        var marker = Text(text[..1]);
+        var marker = Cell(text[..1]);
         marker.Width = 20;
         marker.TextAlignment = TextAlignment.Center;
         marker.Foreground = added ? Green : Red;
-        line.Children.Add(marker);
 
-        var code = Text("");
+        var code = Cell("");
         if (wrap) code.TextWrapping = TextWrapping.Wrap;
         Highlight(code, text[1..]);
-        line.Children.Add(code);
         return line;
     }
 

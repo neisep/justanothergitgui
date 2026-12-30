@@ -75,8 +75,11 @@ public sealed class WorkspaceTests
     [Theory]
     [InlineData("settings.json", "{")]
     [InlineData("settings.json", "{\"commit_message_custom_scopes\":[null]}")]
+    [InlineData("settings.json", "{\"commit_message_ruleset\":\"unsupported\"}")]
+    [InlineData("settings.json", "{\"commit_message_custom_scopes\":null}")]
     [InlineData("session.json", "{")]
     [InlineData("session.json", "{\"open_repos\":[null]}")]
+    [InlineData("session.json", "{\"open_repos\":null}")]
     public async Task MalformedConfigKeepsExplicitRepositoryUsable(string file, string data)
     {
         using var sandbox = new Sandbox();
@@ -90,6 +93,8 @@ public sealed class WorkspaceTests
         Assert.Contains(file, vm.Message);
         Assert.Equal(sandbox.Root, vm.Root);
         Assert.Equal("main", vm.Branch);
+        if (file == "settings.json")
+            Assert.Throws<InvalidDataException>(() => vm.Configure(new() { FileTreeView = false }));
         vm.Save();
         Assert.Equal(data, File.ReadAllText(invalid));
         File.WriteAllText(invalid, file == "session.json" ? """{"open_repos":[]}""" : "{}");
@@ -97,6 +102,28 @@ public sealed class WorkspaceTests
         await recovered.Start(sandbox.Root);
         Assert.False(recovered.Failed, recovered.Message);
         Assert.Equal(sandbox.Root, recovered.Root);
+        recovered.Configure(new() { AutoRefreshOnFocus = false });
+        Assert.False(recovered.Settings.AutoRefreshOnFocus);
+    }
+
+    [Fact]
+    public async Task MissingLegacyFieldsUseDefaultsAndLeaveOriginalFilesIntact()
+    {
+        using var sandbox = new Sandbox();
+        var dir = Directory.CreateDirectory(Path.Combine(sandbox.Folder, "config")).FullName;
+        var files = new[] { "settings.json", "session.json", "worktree-metadata.json" };
+        foreach (var name in files) File.WriteAllText(Path.Combine(dir, name), "{}");
+        var vm = new MainViewModel(sandbox.Storage);
+        await vm.Start(null);
+        Assert.False(vm.Failed, vm.Message);
+        Assert.Empty(vm.Tabs);
+        Assert.True(vm.Settings.AutoRefreshOnFocus);
+        Assert.Empty(vm.Settings.CommitMessageCustomScopes);
+        Assert.False(vm.Conventional);
+        Assert.Empty(vm.Storage.Info(sandbox.Root, "main:").Task);
+        vm.Save();
+        vm.Configure(vm.Settings);
+        foreach (var name in files) Assert.Equal("{}", File.ReadAllText(Path.Combine(dir, name)));
     }
 
     [Fact]
@@ -327,6 +354,9 @@ public sealed class WorkspaceTests
         Assert.Equal("+1 -2", status.Tracking);
         Assert.Equal(new[] { new Change(path, 'M', true), new Change(path, 'M', false),
             new Change(path, 'U', false), new Change(path, '?', false) }, status.Changes);
+        Assert.Equal(["Modified", "Modified", "Conflict", "New"], status.Changes.Select(c => c.Status));
+        Assert.Equal(["M", "M", "U", "A"], status.Changes.Select(c => c.DisplayCode));
+        Assert.Equal('?', status.Changes[^1].Code);
         Assert.Throws<FormatException>(() => Snapshot.Parse("1 M. truncated\0"));
         Assert.Throws<FormatException>(() => Snapshot.Parse("? undecodable\uFFFD\0"));
     }

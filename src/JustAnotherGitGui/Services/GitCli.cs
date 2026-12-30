@@ -5,9 +5,22 @@ using System.Text.RegularExpressions;
 
 namespace JustAnotherGitGui.Services;
 
-public sealed class GitCli(string directory, CancellationToken cancellation = default, string executable = "git")
+public sealed class GitCli(string directory, CancellationToken cancellation = default, string executable = "git",
+    bool requireRoot = false)
 {
-    public string DirectoryPath { get; } = Path.GetFullPath(directory);
+    private static readonly UTF8Encoding StrictUtf8 = new(false, true);
+    public string DirectoryPath { get; } = Normalize(directory);
+
+    private static string Normalize(string folder)
+    {
+        // Sessions saved by the Rust client can contain verbatim Windows paths.
+        if (OperatingSystem.IsWindows())
+        {
+            if (folder.StartsWith(@"\\?\UNC\", StringComparison.OrdinalIgnoreCase)) folder = @"\\" + folder[8..];
+            else if (folder.StartsWith(@"\\?\", StringComparison.Ordinal)) folder = folder[4..];
+        }
+        return Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder));
+    }
 
     public Task<string> Run(params string[] args) => Execute(args);
 
@@ -15,17 +28,25 @@ public sealed class GitCli(string directory, CancellationToken cancellation = de
         Execute(args, reader => reader.ReadToEndAsync(), differenceAllowed, githubToken, input);
 
     internal async Task<T> Execute<T>(string[] args, Func<StreamReader, Task<T>> reader,
-        bool differenceAllowed = false, string? githubToken = null, string? input = null)
+        bool differenceAllowed = false, string? githubToken = null, string? input = null, bool patch = false)
     {
         cancellation.ThrowIfCancellationRequested();
         var info = new ProcessStartInfo(executable)
         {
             WorkingDirectory = DirectoryPath, CreateNoWindow = true, UseShellExecute = false,
             RedirectStandardOutput = true, RedirectStandardError = true, RedirectStandardInput = true,
-            StandardOutputEncoding = Encoding.UTF8, StandardErrorEncoding = Encoding.UTF8
+            StandardErrorEncoding = Encoding.UTF8
         };
         foreach (var key in new[] { "GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_OBJECT_DIRECTORY" })
             info.Environment.Remove(key);
+        if (requireRoot)
+        {
+            // Only FindRoot may discover a parent repository. A linked checkout has a .git file.
+            if (!Path.Exists(Path.Combine(DirectoryPath, ".git")))
+                throw new InvalidOperationException("The repository is missing. Check the folder and reopen it.");
+            if (Directory.GetParent(DirectoryPath) is { } parent)
+                info.Environment["GIT_CEILING_DIRECTORIES"] = parent.FullName;
+        }
         info.Environment["GIT_TERMINAL_PROMPT"] = "0";
         info.Environment["GIT_MERGE_AUTOEDIT"] = "no";
         info.Environment["GIT_EDITOR"] = "true";
@@ -63,7 +84,17 @@ public sealed class GitCli(string directory, CancellationToken cancellation = de
             if (input != null)
                 await process.StandardInput.BaseStream.WriteAsync(Encoding.UTF8.GetBytes(input), cancellation).ConfigureAwait(false);
             process.StandardInput.Close();
-            output = await reader(process.StandardOutput).ConfigureAwait(false);
+            // Never replace bytes in a ref or path, or strip a leading BOM from a name.
+            // Patch contents, on the other hand, may be in a legacy encoding.
+            using var stdout = new StreamReader(process.StandardOutput.BaseStream,
+                patch ? Encoding.UTF8 : StrictUtf8, detectEncodingFromByteOrderMarks: false);
+            output = await reader(stdout).ConfigureAwait(false);
+        }
+        catch (DecoderFallbackException error)
+        {
+            Stop();
+            cancellation.ThrowIfCancellationRequested();
+            throw new InvalidOperationException("Git returned data that cannot be decoded safely as UTF-8.", error);
         }
         catch
         {

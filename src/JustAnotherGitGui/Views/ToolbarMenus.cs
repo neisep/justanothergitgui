@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using JustAnotherGitGui.Models;
 using JustAnotherGitGui.Services;
 using JustAnotherGitGui.ViewModels;
 
@@ -57,14 +58,42 @@ public partial class MainWindow
 
     private enum ToolbarAction { Tag, Origin }
     private ToolbarAction toolbarAction;
+    private CancellationTokenSource? tagLoad;
+    private (Tab? Tab, Snapshot State)? tagTarget;
 
-    private void TagRelease(object? sender, RoutedEventArgs e)
+    private async void TagRelease(object? sender, RoutedEventArgs e)
     {
         e.Handled = true;
         var available = VM.Branch is "main" or "master" && VM.State.Head != "(initial)";
+        tagTarget = available ? (VM.Active, VM.State) : null;
         ShowAction(ToolbarAction.Tag, "Create tag", "v1.2.3", available
             ? $"Tag the latest commit on {VM.Branch}. If origin is configured, the tag will also be pushed."
             : "Switch to main or master with at least one commit to create a release tag.", available);
+        if (!available) return;
+
+        using var source = new CancellationTokenSource();
+        tagLoad = source;
+        var tab = VM.Active;
+        try
+        {
+            var suggestion = await new Repository(VM.Root, source.Token).SuggestVersion();
+            if (source.IsCancellationRequested || VM.Active != tab) return;
+            SuggestedVersion.Text = suggestion;
+            UseSuggestion.IsVisible = true;
+        }
+        catch (Exception error)
+        {
+            if (!source.IsCancellationRequested && VM.Active == tab)
+                ActionHint.Text += $" Could not suggest a version. {error.Message}";
+        }
+        finally { if (tagLoad == source) tagLoad = null; }
+    }
+
+    private void UseSuggestedVersion(object? sender, RoutedEventArgs e)
+    {
+        ActionInput.Text = SuggestedVersion.Text;
+        ActionInput.Focus();
+        ActionInput.SelectAll();
     }
 
     private void AddOrigin(object? sender, RoutedEventArgs e)
@@ -112,6 +141,9 @@ public partial class MainWindow
 
     private void MoreClosed(object? sender, EventArgs e)
     {
+        tagLoad?.Cancel();
+        tagTarget = null;
+        UseSuggestion.IsVisible = false;
         ActionInput.Text = "";
         ActionForm.IsVisible = false;
         MoreActions.IsVisible = true;
@@ -121,9 +153,14 @@ public partial class MainWindow
     {
         var value = ActionInput.Text?.Trim();
         if (string.IsNullOrEmpty(value) || !ApplyAction.IsEnabled) return;
+        var target = tagTarget;
         MoreButton.Flyout?.Hide();
         if (toolbarAction == ToolbarAction.Tag)
-            await VM.Use("Tag", async repo => await repo.Tag(value, await Auth(repo)));
+        {
+            if (target is not { } shown || shown.Tab != VM.Active) return;
+            await VM.Use("Tag", async repo => await repo.Tag(value, await Auth(repo, push: true), shown.State,
+                () => Confirm("Push existing tag", $"{value} already points to this commit locally. Push it to origin?")));
+        }
         else
             await VM.Use("Add origin", repo => repo.AddOrigin(value));
     }

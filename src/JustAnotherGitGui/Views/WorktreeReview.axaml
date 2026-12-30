@@ -1,0 +1,34 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="JustAnotherGitGui.Views.WorktreeReview">
+  <Grid Height="382" ColumnDefinitions="212,*" RowDefinitions="36,*" Background="#151921">
+    <Border Classes="section" Height="36" Padding="10,0">
+      <TextBlock x:Name="Count" Classes="title"/>
+    </Border>
+    <Border Grid.Column="1" Classes="section" Height="36" Padding="10,0">
+      <DockPanel>
+        <Button DockPanel.Dock="Right" x:Name="Total" Content="Count lines" Click="CountLines"/>
+        <TextBlock DockPanel.Dock="Right" x:Name="Totals" Margin="10,0" Classes="subtle" VerticalAlignment="Center"/>
+        <TextBlock Classes="title" x:Name="FileName"/>
+      </DockPanel>
+    </Border>
+    <ListBox Grid.Row="1" x:Name="Files" Background="Transparent" ScrollViewer.HorizontalScrollBarVisibility="Auto">
+      <ListBox.ItemTemplate>
+        <DataTemplate x:DataType="x:String">
+          <TextBlock Text="{Binding}" FontSize="13" VerticalAlignment="Center"/>
+        </DataTemplate>
+      </ListBox.ItemTemplate>
+    </ListBox>
+    <DockPanel Grid.Row="1" Grid.Column="1">
+      <TextBlock DockPanel.Dock="Top" x:Name="Notice" Classes="subtle" Margin="10,8" TextWrapping="Wrap"/>
+      <ListBox x:Name="Preview" Background="Transparent" ScrollViewer.HorizontalScrollBarVisibility="Auto">
+        <ListBox.Styles>
+          <Style Selector="ListBoxItem">
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="Margin" Value="0"/>
+            <Setter Property="MinHeight" Value="0"/>
+          </Style>
+        </ListBox.Styles>
+      </ListBox>
+    </DockPanel>
+  </Grid>
+</UserControl>

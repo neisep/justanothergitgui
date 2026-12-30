@@ -69,7 +69,7 @@ public partial class MainWindow : Window
         {
             if (!ready) return;
             if (VM.Busy) { VM.Cancel(); args.Cancel = true; return; }
-            try { VM.Save(); VM.Graph.Close(); }
+            try { VM.Close(); }
             catch (Exception ex) { VM.Report(ex.Message, true); args.Cancel = true; }
         };
         // A dialog can close before the initial activation is dispatched.
@@ -79,7 +79,7 @@ public partial class MainWindow : Window
             if (firstActivation) { firstActivation = false; return; }
             if (skipActivationRefresh) { skipActivationRefresh = false; return; }
             if (ready && VM.HasRepo && VM.Settings.AutoRefreshOnFocus && !VM.Busy && !ToolbarOpen)
-                await VM.Reload();
+                await VM.RefreshOnFocus();
         };
         // Block edits while Git runs without applying disabled colors to the entire workspace.
         AddHandler(KeyDownEvent, Shortcut, RoutingStrategies.Tunnel);
@@ -147,7 +147,8 @@ public partial class MainWindow : Window
     private void UpdatePatchTemplate()
     {
         ScrollViewer.SetHorizontalScrollBarVisibility(Patch, VM.Wrap ? ScrollBarVisibility.Disabled : ScrollBarVisibility.Auto);
-        Patch.ItemTemplate = new FuncDataTemplate<PatchRow>((row, _) => row is null ? null : PatchVisuals.RenderRow(row, VM.Split, VM.Wrap));
+        Patch.ItemTemplate = new FuncDataTemplate<PatchRow>((row, _) => row is null ? null :
+            PatchVisuals.RenderRow(row, VM.Split, VM.Wrap, VM.Selected?.CanSplit == true));
     }
 
     private async void Shortcut(object? sender, KeyEventArgs e)
@@ -272,13 +273,13 @@ public partial class MainWindow : Window
         if (sender is Button { DataContext: CommitInfo commit }) VM.Inspect(commit.Hash);
     }
 
-    private async void StageAll(object? sender, RoutedEventArgs e) => await VM.Toggle(VM.Pending.Where(c => c.Code != 'U'));
+    private async void StageAll(object? sender, RoutedEventArgs e) => await VM.Toggle(VM.Pending);
     private async void UnstageAll(object? sender, RoutedEventArgs e) => await VM.Toggle(VM.Staged);
 
     private void Prefix(object? sender, SelectionChangedEventArgs e)
     {
         if (sender is not ComboBox { SelectedItem: string prefix } box) return;
-        VM.Summary = prefix + Regex.Replace(VM.Summary, @"^\w+(\([^)]+\))?!?: ", "");
+        VM.Summary = Repository.ApplyPrefix(VM.Summary, prefix);
         box.SelectedIndex = -1;
         Subject.Focus();
         Subject.CaretIndex = VM.Summary.Length;
@@ -307,8 +308,11 @@ public partial class MainWindow : Window
 
     private async void Undo(object? sender, RoutedEventArgs e) => await VM.Use("Undo", async repo =>
     {
-        if (await Confirm("Undo last commit", $"Move {VM.State.Branch} back one commit and keep the changes staged?"))
-            await repo.Undo(VM.State.Head);
+        var expected = VM.State;
+        if (expected.IsDetached || expected.Head == "(initial)" || expected.MergeInProgress)
+            throw new InvalidOperationException("Undo requires a local branch with a commit and no merge in progress.");
+        if (await Confirm("Undo last commit", $"Move {expected.Branch} back one commit and keep the changes staged?"))
+            await repo.Undo(expected.Head, expected.Branch);
     });
 
     private async void Settings(object? sender, RoutedEventArgs e)
@@ -316,22 +320,52 @@ public partial class MainWindow : Window
         var rules = new CheckBox { Content = "Conventional Commits", IsChecked = VM.Conventional };
         var focus = new CheckBox { Content = "Refresh on focus", IsChecked = VM.Settings.AutoRefreshOnFocus };
         var warn = new CheckBox { Content = "Warn before committing to main or master", IsChecked = VM.Settings.WarnBeforeMainCommit };
+        var failures = new CheckBox { Content = "Remember failed operations per repository (name and time only)",
+            IsChecked = VM.Settings.RememberFailures };
         var scopes = Input("Custom scopes, comma separated", string.Join(", ", VM.Settings.CommitMessageCustomScopes));
-        if (!await Dialog("Settings", "Save", DialogSize.Medium, focus, warn, rules, scopes)) return;
-        var names = scopes.Text!.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        if (names.Any(scope => !Regex.IsMatch(scope, "^[a-zA-Z0-9][a-zA-Z0-9._/-]*$")))
-        { VM.Report("Invalid scope name.", true); return; }
+        if (!await Dialog("Settings", "Save", DialogSize.Medium, focus, warn, failures, rules, scopes)) return;
+        var names = (scopes.Text ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Distinct().ToArray();
+        var invalid = names.FirstOrDefault(scope => !Regex.IsMatch(scope, "^[a-zA-Z0-9][a-zA-Z0-9._/-]*$"));
+        if (invalid != null)
+        {
+            VM.Report($"Invalid scope “{invalid}”. Start with a letter or digit and use only letters, digits, . _ / or -.", true);
+            return;
+        }
         try
         {
             VM.Configure(VM.Settings with { AutoRefreshOnFocus = focus.IsChecked == true,
                 WarnBeforeMainCommit = warn.IsChecked == true,
+                RememberFailures = failures.IsChecked == true,
                 CommitMessageRuleset = rules.IsChecked == true ? "conventional_commits" : "off", CommitMessageCustomScopes = names });
         }
         catch (Exception ex) { VM.Report(ex.Message, true); }
     }
 
-    private async void Activity(object? sender, RoutedEventArgs e) =>
-        await Display("Activity log", string.Join("\n", VM.Log));
+    private async void Activity(object? sender, RoutedEventArgs e)
+    {
+        var failures = VM.HasRepo ? VM.Storage.Failures(VM.Root) : null;
+        var saved = new Button { Content = "Saved failures…",
+            IsVisible = failures != null && (VM.Settings.RememberFailures || failures.Exists) };
+        var choice = await ActionDialog("Activity log", DialogSize.Large, [LogText(string.Join("\n", VM.Log))],
+            new Button { Content = "Done", IsDefault = true }, saved);
+        if (choice != saved || failures == null) return;
+        try
+        {
+            var entries = failures.Read();
+            var clear = new Button { Content = "Clear history…", IsEnabled = entries.Length > 0 };
+            choice = await ActionDialog("Saved failures", DialogSize.Large, [Label(VM.Root),
+                LogText(entries.Length > 0 ? string.Join("\n", entries) : "No saved failures.")],
+                new Button { Content = "Done", IsDefault = true }, clear);
+            if (choice == clear && await Confirm("Clear saved failures",
+                $"Delete the saved failure history for {VM.Root}?", DialogAction.Destructive))
+                failures.Clear();
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            VM.Report($"Could not access saved failures. {error.Message}", true);
+        }
+    }
 
     private static TextBlock Label(string text) => new() { Text = text, TextWrapping = Avalonia.Media.TextWrapping.Wrap };
     private static TextBox Input(string hint, string text = "") => new() { PlaceholderText = hint, Text = text };
@@ -359,9 +393,11 @@ public partial class MainWindow : Window
         return await Dialog(title, "Select", DialogSize.Large, list) ? list.SelectedItem as string : null;
     }
 
-    private Task<bool> Display(string title, string text) => Dialog(title, "Done", DialogSize.Large,
-        new TextBox { Text = text, AcceptsReturn = true, IsReadOnly = true, Height = 470,
-            FontFamily = new("Consolas,DejaVu Sans Mono,monospace") });
+    private static TextBox LogText(string text) => new()
+    {
+        Text = text, AcceptsReturn = true, IsReadOnly = true, Height = 440,
+        FontFamily = new("Consolas,DejaVu Sans Mono,monospace")
+    };
 
     private enum DialogSize { Small = 400, Medium = 520, Large = 800 }
     private enum DialogAction { Normal, Explicit, Destructive }

@@ -44,10 +44,7 @@ internal sealed class MergeDraft
     private string Render(int index, BlockSpan span)
     {
         if (span.Pick == 0) return span.Omitted ? "" : "\n";
-        var text = Lf(conflict.Sections[index].TextFor(span.Pick, span.IncomingFirst));
-        if (index == spans.Length - 1 && conflict.After.Length == 0 && !conflict.HasFinalNewline && text.EndsWith('\n'))
-            return text[..^1];
-        return text;
+        return Lf(conflict.Sections[index].TextFor(span.Pick, span.IncomingFirst));
     }
 
     internal void Choose(int index, ConflictSide pick, bool omit, bool replaceEdit)

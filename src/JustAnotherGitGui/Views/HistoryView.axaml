@@ -120,7 +120,8 @@
       <Grid Grid.Row="1" Margin="225,0,0,0" RowDefinitions="38,*">
         <Border Classes="panel" BorderThickness="0,0,0,1" Padding="14,0,6,0">
           <DockPanel IsVisible="{Binding SelectedFile, Converter={x:Static ObjectConverters.IsNotNull}}">
-            <Button DockPanel.Dock="Right" x:Name="DiffMode" Command="{Binding ToggleModeCommand}" Margin="8,0,0,0" Content="{Binding ModeLabel}"/>
+            <Button DockPanel.Dock="Right" x:Name="DiffMode" IsVisible="{Binding SelectedFile.CanSplit, FallbackValue=False}"
+                    Command="{Binding ToggleModeCommand}" Margin="8,0,0,0" Content="{Binding ModeLabel}"/>
             <TextBlock DockPanel.Dock="Right" VerticalAlignment="Center" Text="{Binding Removed}" Foreground="#FF8C90"/>
             <TextBlock DockPanel.Dock="Right" VerticalAlignment="Center" Text="{Binding Added}" Foreground="#61D6A0" Margin="10,0"/>
             <TextBlock Classes="title" Text="{Binding SelectedFile.Path}" ToolTip.Tip="{Binding SelectedFile.Path}"/>

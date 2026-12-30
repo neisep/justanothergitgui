@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text;
 using System.Text.Json;
 using JustAnotherGitGui.Services;
 using Xunit;
@@ -7,11 +8,42 @@ namespace JustAnotherGitGui.Tests;
 
 public sealed class GitHubTests
 {
+    [Fact]
+    public async Task WindowsCredentialManagerRestoresAndRemovesAnIsolatedSignIn()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        using var sandbox = new Sandbox();
+        var key = "justanothergitgui-test-" + Guid.NewGuid().ToString("N");
+        var store = new AccountStore(key);
+        Assert.Null(await store.Load());
+        try
+        {
+            var original = new ViewModels.MainViewModel(sandbox.Storage, store);
+            await original.Start(null);
+            await original.SignIn(new Account("synthetic-token", "test-user"), true, default);
+            original.Save();
+            var session = File.ReadAllText(Path.Combine(sandbox.Folder, "config", "dotnet", "session.json"));
+            Assert.DoesNotContain("synthetic-token", session);
+            Assert.DoesNotContain("test-user", session);
+
+            var restarted = new ViewModels.MainViewModel(sandbox.Storage, new AccountStore(key));
+            await restarted.Start(null);
+            Assert.False(restarted.Failed, restarted.Message);
+            Assert.Equal("test-user", restarted.GitHubAccount?.Login);
+            Assert.Equal("synthetic-token", restarted.GitHubAccount?.Token);
+            await restarted.SignOut(default);
+            Assert.Null(await store.Load());
+        }
+        finally { await store.Delete(); }
+    }
+
     internal sealed class Mock(params string[] replies) : HttpMessageHandler
     {
         private int index;
         public JsonElement Created { get; private set; }
+        public List<string> Paths { get; } = [];
         public HttpStatusCode Status { get; init; } = HttpStatusCode.OK;
+        public Func<Task>? DuringCreate { get; init; }
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token)
         {
             Assert.Equal("https", request.RequestUri!.Scheme);
@@ -32,9 +64,17 @@ public sealed class GitHubTests
                     Assert.Contains("grant_type=urn:ietf:params:oauth:grant-type:device_code", Uri.UnescapeDataString(form));
                 }
             }
-            if (request.RequestUri.Host == "api.github.com") Assert.Equal("private-token", request.Headers.Authorization?.Parameter);
-            if (request.RequestUri.AbsolutePath == "/user/repos" && request.Method == HttpMethod.Post)
+            if (request.RequestUri.Host == "api.github.com")
+            {
+                Assert.Equal("Bearer", request.Headers.Authorization?.Scheme);
+                Assert.Equal("private-token", request.Headers.Authorization?.Parameter);
+                Paths.Add(request.RequestUri.PathAndQuery);
+            }
+            if (request.RequestUri.AbsolutePath.EndsWith("/repos", StringComparison.Ordinal) && request.Method == HttpMethod.Post)
+            {
                 Created = JsonSerializer.Deserialize<JsonElement>(await request.Content!.ReadAsStringAsync(token));
+                if (DuringCreate != null) await DuringCreate();
+            }
             return new HttpResponseMessage(Status) { Content = new StringContent(replies[index++]) };
         }
     }
@@ -43,18 +83,92 @@ public sealed class GitHubTests
     [Fact]
     public async Task DeviceAndPullRequests()
     {
-        var github = new GitHub(new HttpClient(new Mock(Device, """{"error":"authorization_pending"}""",
+        var mock = new Mock(Device, """{"error":"authorization_pending"}""",
             """{"access_token":"private-token"}""", """{"login":"test"}""", """[{"full_name":"a/b"}]""",
-            """{"clone_url":"https://github.com/a/b.git"}""", """[{"number":42}]""", "[]")));
+            """{"clone_url":"https://github.com/a/b.git","private":true}""", """[{"number":42}]""", "[]",
+            """{"default_branch":"stable/latest"}""");
+        using var http = new HttpClient(mock);
+        var github = new GitHub(http);
         var user = await github.SignIn(code => { Assert.Equal("CODE", code); return Task.CompletedTask; }, default);
         Assert.Equal("test", user.Login);
         Assert.DoesNotContain(user.Token, user.ToString()!);
         Assert.Equal("a/b", Assert.Single(await github.Repos(user, default)));
-        var url = await github.Create(user, "b", true, default);
+        var url = await github.Create(user, "a/b", true, default);
+        Assert.Equal("/orgs/a/repos", mock.Paths.Last());
+        Assert.Equal("b", mock.Created.GetProperty("name").GetString());
         Assert.True(GitHub.IsHttps(url));
         Assert.False(GitHub.IsHttps("https://github.com.evil.example/a/b"));
         Assert.Equal("https://github.com/a/b/pull/42", await github.PullRequest(user, url, "topic", default));
-        Assert.EndsWith("/compare/feat%2Fui?expand=1", await github.PullRequest(user, url, "feat/ui", default));
+        Assert.Equal("/repos/a/b/pulls?state=open&head=a%3Atopic", mock.Paths.Last());
+        Assert.Equal("https://github.com/a/b/compare/stable%2Flatest...feat%2Fui?quick_pull=1",
+            await github.PullRequest(user, url, "feat/ui", default));
+        Assert.Equal("/repos/a/b/pulls?state=open&head=a%3Afeat%2Fui", mock.Paths[^2]);
+        Assert.Equal("/repos/a/b", mock.Paths.Last());
+    }
+
+    [Fact]
+    public async Task PrivateRepositoriesOnLaterPagesRemainSelectable()
+    {
+        var first = JsonSerializer.Serialize(Enumerable.Range(1, 100).Select(i => new { full_name = $"public/project-{i}" }));
+        var mock = new Mock(first, """[{"full_name":"org/private.app","private":true}]""");
+        using var http = new HttpClient(mock);
+        var names = await new GitHub(http).Repos(new Account("private-token", "test"), default);
+        Assert.Equal(101, names.Length);
+        Assert.Equal("org/private.app", names.Last());
+        Assert.Equal(new[] { "/user/repos?sort=updated&per_page=100&page=1",
+            "/user/repos?sort=updated&per_page=100&page=2" }, mock.Paths);
+    }
+
+    [Theory]
+    [InlineData("git@github.com:org/demo.git")]
+    [InlineData("ssh://git@github.com/org/demo.git")]
+    [InlineData("http://github.com/org/demo/")]
+    public async Task PullRequestRecognizesOriginsWithoutEnablingGitHubHttpAuth(string origin)
+    {
+        Assert.False(GitHub.IsHttps(origin));
+        var mock = new Mock("""[{"number":99}]""");
+        using var http = new HttpClient(mock);
+        var link = await new GitHub(http).PullRequest(new Account("private-token", "test"), origin, "feat/a+b", default);
+        Assert.Equal("/repos/org/demo/pulls?state=open&head=org%3Afeat%2Fa%2Bb", Assert.Single(mock.Paths));
+        Assert.Equal("https://github.com/org/demo/pull/99", link);
+    }
+
+    [Theory]
+    [InlineData("""{"clone_url":"https://github.com/test/repo.git","private":false}""")]
+    [InlineData("""{"clone_url":"https://github.com/other/repo.git","private":true}""")]
+    [InlineData("""{"clone_url":"https://github.com.evil.example/test/repo.git","private":true}""")]
+    public async Task PublishRejectsMismatchedVisibilityOrDestination(string reply)
+    {
+        var mock = new Mock(reply);
+        using var http = new HttpClient(mock);
+        await Assert.ThrowsAsync<InvalidDataException>(() =>
+            new GitHub(http).Create(new Account("private-token", "test"), "repo", true, default));
+        Assert.Equal("/user/repos", Assert.Single(mock.Paths));
+    }
+
+    [Fact]
+    public async Task PushUsesItsOwnAddressAndGitHubCredentials()
+    {
+        using var sandbox = new Sandbox();
+        await sandbox.Init();
+        var account = new Account("private-token", "test");
+        const string ssh = "git@github.com:test/repo.git";
+        const string https = "https://github.com/test/repo.git";
+        await sandbox.Repo.AddOrigin(ssh);
+        await sandbox.Git.Run("remote", "set-url", "--push", "origin", https);
+        Assert.Null(await GitHub.GitToken(sandbox.Repo, account));
+        Assert.Equal(account.Token, await GitHub.GitToken(sandbox.Repo, account, push: true));
+
+        var destination = Path.Combine(sandbox.Folder, "write.git");
+        await sandbox.Git.Run("init", "--bare", "-b", "main", destination);
+        await sandbox.Git.Run("remote", "set-url", "origin", https);
+        await sandbox.Git.Run("remote", "set-url", "--push", "origin", destination);
+        Assert.Equal(account.Token, await GitHub.GitToken(sandbox.Repo, account));
+        Assert.Null(await GitHub.GitToken(sandbox.Repo, account, push: true));
+        await sandbox.Git.Run("config", "protocol.https.allow", "never");
+        await sandbox.Git.Run("commit", "--allow-empty", "-m", "outgoing");
+        await sandbox.Repo.Push(expectedBranch: "main");
+        Assert.Equal((await sandbox.Repo.Status()).Head, (await new GitCli(destination).Run("rev-parse", "main")).Trim());
     }
 
     [Fact]
@@ -80,6 +194,7 @@ public sealed class GitHubTests
         var repo = new Repository(clone);
         var git = new GitCli(clone);
         await Sandbox.Identity(git);
+        var basic = Convert.ToBase64String(Encoding.UTF8.GetBytes("x-access-token:" + user.Token));
         sandbox.Write("file", "incoming");
         await sandbox.Repo.Stage();
         await sandbox.Repo.Commit("incoming", "", false);
@@ -93,11 +208,17 @@ public sealed class GitHubTests
         await repo.Commit("outgoing", "", false);
         await repo.Push(user.Token);
         Assert.Equal("outgoing", await new GitCli(remote).Run("show", "main:file"));
+        await repo.Tag("v1.2.3", user.Token);
+        Assert.Equal("outgoing", await new GitCli(remote).Run("show", "v1.2.3:file"));
+        var preview = await repo.PrepareReset("main", user.Token);
+        Assert.Equal((await repo.Status()).Head, preview.Target);
         var config = File.ReadAllText(Path.Combine(clone, ".git/config"));
         Assert.DoesNotContain(user.Token, config);
+        Assert.DoesNotContain(basic, config);
         Assert.DoesNotContain("extraHeader", config);
         var failure = await Assert.ThrowsAsync<InvalidOperationException>(() => sandbox.Repo.Push(user.Token));
         Assert.DoesNotContain(user.Token, failure.Message);
+        Assert.DoesNotContain(basic, failure.Message);
         Assert.Contains("Authenticated Git operation failed", failure.Message);
     }
 
