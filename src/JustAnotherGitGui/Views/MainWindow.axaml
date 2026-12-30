@@ -188,7 +188,15 @@
             <StackPanel Orientation="Horizontal" Spacing="8"><TextBlock Classes="icon" Text="{x:Static nf:Oct.Download}"/><TextBlock Text="Pull"/></StackPanel>
           </Button>
           <Button x:Name="PushButton" Click="Push" IsVisible="{Binding HasRepo}">
-            <StackPanel Orientation="Horizontal" Spacing="8"><TextBlock Classes="icon" Text="{x:Static nf:Oct.Upload}"/><TextBlock Text="Push"/></StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <TextBlock Classes="icon" Text="{x:Static nf:Oct.Upload}"/>
+              <TextBlock Text="Push"/>
+              <Border x:Name="PushBadge" IsVisible="{Binding !!State.Outgoing}" Background="#315987"
+                      CornerRadius="9" MinWidth="18" Padding="5,1" VerticalAlignment="Center">
+                <TextBlock Text="{Binding State.Outgoing}" Foreground="White" FontSize="12"
+                           FontWeight="SemiBold" HorizontalAlignment="Center"/>
+              </Border>
+            </StackPanel>
           </Button>
           <Button x:Name="MoreButton" Content="•••" ToolTip.Tip="More actions">
             <Button.Flyout>

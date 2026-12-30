@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace JustAnotherGitGui.Models;
 
 public sealed record Preferences
@@ -10,7 +12,11 @@ public sealed record Preferences
     public bool Conventional => CommitMessageRuleset == "conventional_commits";
 }
 
-public sealed record Session(string[] OpenRepos, string? ActiveRepo);
+public sealed record Session(string[] OpenRepos, string? ActiveRepo)
+{
+    [JsonPropertyName("remember_github"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool RememberGitHub { get; init; }
+}
 
 public sealed class WorktreeInfo
 {

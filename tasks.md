@@ -21,6 +21,8 @@ Build the basic desktop workflow first. Start with the dark two-column workspace
 - New branches stay local until Push publishes the same name on origin and sets its upstream. Tests cover inherited tracking settings, single-branch clones, rejected pushes and recreating a deleted remote branch before and after Fetch prunes it.
 - The [All history demo](docs/design/README.md#all-history-demo) and live client share the graph and diff controls. Verified the live view on Xephyr with two merges, local and remote-tracking branches and tags. Tests cover an empty repository, first-parent merge diffs, root commits, literal paths, rapid selection, draft and index retention, and paging past 100 commits.
 - The [merge editor](docs/design/README.md#resolve-conflicts) uses the approved block checkboxes and editable Result. Verified Save & Next on Xephyr with three files, including an 80-line block in a 5,000-line file. Tests cover a real merge, mixed lines, cancellation, undo and redo, retry after an index lock, filtered files and resolving every block with Current.
+- The Push badge counts commits ahead of the same branch on origin. Before first push it excludes history already on origin. Toolbar tests cover a rejected push, successful push and reset. Reset tests cover cancellation, optional cleanup, stale previews, ignored paths, symlinks and nested repositories.
+- [GitHub sign-in](docs/design/README.md#sign-in-to-github) uses simulated GitHub responses for success, denial, expiry and cancellation. Separate headless app processes shared a disposable GNOME keyring to check save, restart, sign-out and a signed-out restart. Checked the activity log and configuration for codes and tokens. A Native AOT probe exercised the Linux credential store. The win-x64 build passed. Windows Credential Manager still needs a Windows run.
 
 ## Foundation
 
@@ -56,15 +58,15 @@ Build the basic desktop workflow first. Start with the dark two-column workspace
 - [x] T10c · Browse the live graph across refs, inspect changed files and diffs inline, and return to the working file without losing the draft.
 - [x] T10b · Verify SemVer tags only from main/master, push when origin exists and roll back on rejected push.
 - [x] T11a · After T06, exercise clone, origin, fetch, pull, push, upstream and failures against disposable local remotes.
-- [ ] T11b · Test confirmed reset to remote with and without untracked cleanup and a diverged branch.
+- [x] T11b · Verify the outgoing commit count on Push and confirmed reset to remote on a diverged branch with and without untracked cleanup.
 - [x] T12 · After T08 and T11, resolve a real conflict line by line, inspect preview and verify staged output and cancellation.
-- [ ] T14a · After T11, check GitHub device sign-in, refusal, cancellation, secure storage, restart and sign-out.
+- [x] T14a · After T11, check GitHub device sign-in, refusal, cancellation, secure storage, restart and sign-out.
 - [ ] T14b · Test listing/cloning private repos, publishing a folder with visibility and initial commit, authenticated sync and opening existing/new PRs.
 - [ ] T15a · After T07, import preferences, scopes, tabs, active repo and legacy metadata without overwriting original files. Verify restart and malformed JSON recovery.
 - [ ] T15b · Exercise log viewer, Ctrl+S, Ctrl+Enter, Ctrl+R, F5 and Ctrl+L.
 - [ ] T16 · Compare implemented flows with Rust and account for archived regression tests, identifying deferred cases separately. Review screenshots and record differences.
 - [ ] T17a · Document requirements, usage, recovery, shortcuts and build. Test a Linux publish.
-- [ ] T17b · After T16, validate CI artifacts and startup on Linux and Windows before releasing.
+- [ ] T17b · After T16, validate CI artifacts and startup on Linux and Windows before releasing. Verify remembered sign-in and sign-out in Windows Credential Manager with an isolated account.
 
 ## Deferred · outside the current workspace
 

@@ -10,7 +10,7 @@ public sealed partial class Repository(string path, CancellationToken token = de
     public static async Task<string> FindRoot(string folder, CancellationToken token = default) =>
         Path.GetFullPath((await new GitCli(folder, token).Run("rev-parse", "--show-toplevel")).TrimEnd('\r', '\n'));
 
-    private static readonly string[] StatusArgs = ["status", "--branch", "--porcelain=v2", "-z", "--no-renames", "-uall"];
+    private static readonly string[] StatusArgs = ["status", "--branch", "--ahead-behind", "--porcelain=v2", "-z", "--no-renames", "-uall"];
     private Task<string> RawStatus() => git.Run(StatusArgs);
 
     public async Task<Snapshot> Status(Snapshot? previous = null)
@@ -21,7 +21,30 @@ public sealed partial class Repository(string path, CancellationToken token = de
         var gitDir = Path.Combine(Root, ".git");
         if (!Directory.Exists(gitDir))
             gitDir = (await git.Run("rev-parse", "--absolute-git-dir")).TrimEnd('\r', '\n');
-        return state with { MergeInProgress = File.Exists(Path.Combine(gitDir, "MERGE_HEAD")) };
+        return state with
+        {
+            MergeInProgress = File.Exists(Path.Combine(gitDir, "MERGE_HEAD")),
+            Outgoing = await CountOutgoing(state)
+        };
+    }
+
+    private async Task<int> CountOutgoing(Snapshot state)
+    {
+        if (state.Head == "(initial)" || state.Branch == "(detached)") return 0;
+
+        // Push always targets the same branch name on origin, even with a different upstream.
+        var destination = "origin/" + state.Branch;
+        var end = state.Tracking.IndexOf(' ');
+        if (state.Upstream == destination && end > 1)
+            return int.Parse(state.Tracking.AsSpan(1, end - 1));
+
+        if (!await HasOrigin()) return 0;
+        var target = (await git.Execute(["rev-parse", "--verify", "--quiet", "refs/remotes/" + destination],
+            differenceAllowed: true)).Trim();
+        // On a new branch, exclude shared history already published on origin.
+        return int.Parse(target.Length == 0
+            ? await git.Run("rev-list", "--count", state.Head, "--not", "--remotes=origin", "--")
+            : await git.Run("rev-list", "--count", $"{target}..{state.Head}", "--"));
     }
 
     public Task<string> Diff(Change change, bool preview = false)

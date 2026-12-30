@@ -24,6 +24,16 @@ Use the plus and minus buttons to stage and unstage files. The filter narrows bu
 
 Select a changed file below the graph to view its unified or split diff. Merge commits are compared with their first parent. Drag the divider to resize the panes. **Back to diff** restores the working view with its file selection and draft.
 
+## Sign in to GitHub
+
+Choose **GitHub** on the start page or **More actions → GitHub…** in a repository. Select **Sign in with device code**, then **Open GitHub**. Enter the displayed code at `github.com/login/device` and review the requested repository and workflow access. The code stays in the status bar while you wait. Press **Esc** to stop waiting. If GitHub denies the request or the code expires, start again with a new code.
+
+- **This session only** keeps the sign-in in memory until you sign out or close the client.
+- **Remember sign-in** saves the credential in Windows Credential Manager or a Linux Secret Service keyring via `libsecret`. The client restores it on the next launch without contacting GitHub. The session file stores only the preference for this feature.
+- **Load saved sign-in** retries after unlocking the keyring or loads a sign-in saved by an earlier .NET build. The Rust client has a separate credential.
+
+Choose **GitHub → Sign out** to end the session and remove its remembered credential. If removal fails, the client signs out locally. Unlock the keyring, load the saved sign-in and sign out again. If GitHub rejects an old token, sign out and request a new device code.
+
 ## Committed on the wrong branch?
 
 Right-click the latest commit on your current branch in **Recent commits** or **All history** and choose **Move commit to new branch…**. You can also use **More actions → Move last commit…**. Check the two commit IDs in the [move dialog](move-commit.png), enter the new branch name and choose **Move commit**.

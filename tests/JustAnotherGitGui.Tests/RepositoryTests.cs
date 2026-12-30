@@ -685,6 +685,9 @@ public sealed class RepositoryTests : IDisposable
         await Git.Run("config", "branch.autoSetupMerge", "inherit");
         await Repo.Switch("feature/new", true);
         Assert.Empty((await Repo.Status()).Tracking);
+        Assert.Equal(0, (await Repo.Status()).Outgoing);
+        await Git.Run("commit", "--allow-empty", "-m", "local");
+        Assert.Equal(1, (await Repo.Status()).Outgoing);
         Assert.Empty((await Git.Run("for-each-ref", "--format=%(upstream)", "refs/heads/feature/new")).Trim());
         var origin = new GitCli(remote);
         Assert.Equal("main", (await origin.Run("branch", "--format=%(refname:lstrip=2)")).Trim());

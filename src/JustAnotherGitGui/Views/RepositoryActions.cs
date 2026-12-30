@@ -21,12 +21,12 @@ public partial class MainWindow
         { VM.Report("Clone cancelled"); return; }
         if (name != Path.GetFileName(name) || name is "." or "..") throw new ArgumentException("Expected a directory name.");
         var path = Path.Combine(parent, name);
-        await Repository.Clone(url, path, token, GitHub.IsHttps(url) ? account?.Token : null);
+        await Repository.Clone(url, path, token, GitHub.IsHttps(url) ? VM.GitHubAccount?.Token : null);
         await VM.Open(path, token);
     }
 
     private async Task<string?> Auth(Repository repo) =>
-        account != null && await repo.HasOrigin() && GitHub.IsHttps(await repo.Origin()) ? account.Token : null;
+        VM.GitHubAccount is { } account && await repo.HasOrigin() && GitHub.IsHttps(await repo.Origin()) ? account.Token : null;
     private async void Fetch(object? sender, RoutedEventArgs e) => await VM.Use("Fetch", async repo => await repo.Fetch(await Auth(repo)));
     private async void Push(object? sender, RoutedEventArgs e) => await VM.Use("Push", async repo => await repo.Push(await Auth(repo), VM.Branch));
     private async void Pull(object? sender, RoutedEventArgs e) => await VM.Use("Pull", async repo => await repo.Pull(await Auth(repo)));

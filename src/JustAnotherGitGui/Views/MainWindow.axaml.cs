@@ -377,7 +377,8 @@ public partial class MainWindow : Window
     }
 
     private async Task<Button?> ActionDialog(string title, DialogSize size, Control[] children,
-        Button? ok = null, Button? alternative = null, Button[]? choices = null, string? heading = null)
+        Button? ok = null, Button? alternative = null, Button[]? choices = null, string? heading = null,
+        string cancelText = "Cancel")
     {
         var window = new Window
         {
@@ -415,7 +416,7 @@ public partial class MainWindow : Window
 
         foreach (var choice in choices ?? []) AddAction(panel, choice);
 
-        var cancel = new Button { Content = "Cancel", IsCancel = true };
+        var cancel = new Button { Content = cancelText, IsCancel = true };
         cancel.Click += (_, _) => window.Close();
         var buttons = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Right,
             ItemSpacing = 8, LineSpacing = 8, Children = { cancel } };

@@ -15,9 +15,12 @@ public sealed class Tab(string path)
     public Change? Selected { get; set; }
 }
 
-public sealed partial class MainViewModel(Storage storage) : ObservableObject
+public sealed partial class MainViewModel(Storage storage, IAccountStore? accounts = null) : ObservableObject
 {
     public Storage Storage { get; } = storage;
+    private readonly IAccountStore accountStore = accounts ?? new AccountStore();
+    private bool rememberGitHub;
+    public Account? GitHubAccount { get; private set; }
     public Preferences Settings { get; private set; } = new();
     public Func<Snapshot, Task<(bool Confirmed, string? NewBranch)>>? ConfirmMainCommit { get; set; }
     public ObservableCollection<Tab> Tabs { get; } = [];
@@ -377,6 +380,14 @@ public sealed partial class MainViewModel(Storage storage) : ObservableObject
             if (Tabs.FirstOrDefault(t => t.Path == session.ActiveRepo) is { } active) Select(active);
             if (folder != null) await Open(folder, ct);
             if (missing.Count > 0) problems.Add("Could not reopen: " + string.Join(", ", missing));
+            // Only consult the OS keyring after the user chose to remember a sign-in.
+            rememberGitHub = session.RememberGitHub;
+            if (rememberGitHub)
+            {
+                try { await LoadSignIn(ct); }
+                catch (Exception error) when (error is InvalidDataException or InvalidOperationException)
+                { problems.Add(error.Message); }
+            }
             if (problems.Count > 0) throw new InvalidOperationException(string.Join(" · ", problems));
             if (!HasRepo) Report("Ready");
         });
@@ -384,7 +395,46 @@ public sealed partial class MainViewModel(Storage storage) : ObservableObject
 
     public void Save()
     {
-        if (canSave) Storage.Write("session.json", new Session(Tabs.Select(t => t.Path).ToArray(), Active?.Path));
+        if (canSave) Storage.Write("session.json", new Session(Tabs.Select(t => t.Path).ToArray(), Active?.Path)
+            { RememberGitHub = rememberGitHub });
+    }
+
+    public async Task LoadSignIn(CancellationToken ct)
+    {
+        GitHubAccount = await accountStore.Load(ct);
+        rememberGitHub = GitHubAccount != null;
+        if (!rememberGitHub) throw new InvalidOperationException("No saved GitHub sign-in. Sign in with a device code.");
+    }
+
+    public async Task SignIn(Account user, bool remember, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        try
+        {
+            if (remember) await accountStore.Save(user, ct);
+        }
+        catch (InvalidOperationException error)
+        {
+            GitHubAccount = user;
+            rememberGitHub = false;
+            throw new InvalidOperationException($"Signed in for this session only. {error.Message}", error);
+        }
+        GitHubAccount = user;
+        rememberGitHub = remember;
+    }
+
+    public async Task SignOut(CancellationToken ct)
+    {
+        var saved = rememberGitHub;
+        GitHubAccount = null;
+        rememberGitHub = false;
+        if (!saved) return;
+        try { await accountStore.Delete(ct); }
+        catch (Exception error) when (error is InvalidOperationException or OperationCanceledException)
+        {
+            throw new InvalidOperationException(
+                "Signed out locally. The saved sign-in may remain in the keyring. Load it and sign out again to retry.", error);
+        }
     }
 
     public bool TreeView => Settings.FileTreeView;

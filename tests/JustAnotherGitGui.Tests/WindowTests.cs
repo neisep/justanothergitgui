@@ -352,7 +352,11 @@ public sealed partial class WindowTests
                 Assert.Equal("draft", vm.Summary);
             }
 
+            var badge = view.FindControl<Border>("PushBadge")!;
+            Assert.True(badge.IsVisible);
+            Assert.Equal("1", ((TextBlock)badge.Child!).Text);
             await Sync("Push");
+            Assert.False(badge.IsVisible);
             Assert.Equal("origin/main", (await sandbox.Git.Run("rev-parse", "--abbrev-ref", "@{upstream}")).Trim());
             var clone = Path.Combine(sandbox.Folder, "second clone");
             await Repository.Clone(remote, clone, default);
@@ -362,9 +366,24 @@ public sealed partial class WindowTests
             await other.Stage();
             await other.Commit("incoming", "", false);
             await other.Push();
+            await vm.Use("Commit", async repo =>
+            {
+                await sandbox.Git.Run("commit", "--allow-empty", "-m", "one");
+                await sandbox.Git.Run("commit", "--allow-empty", "-m", "two");
+            });
+            Assert.True(badge.IsVisible);
+            Assert.Equal("2", ((TextBlock)badge.Child!).Text);
             await Sync("Push", fails: true);
+            Assert.True(badge.IsVisible);
+            Assert.Equal("2", ((TextBlock)badge.Child!).Text);
+            await vm.Use("Undo", async repo =>
+            {
+                await repo.Undo((await repo.Status()).Head);
+                await repo.Undo((await repo.Status()).Head);
+            });
             await Sync("Fetch");
             Assert.Equal("+0 -1", vm.Tracking);
+            Assert.False(badge.IsVisible);
             Assert.Equal("base", File.ReadAllText(path));
             sandbox.Write("file", "keep");
             await Sync("Pull", fails: true);
@@ -746,6 +765,9 @@ public sealed partial class WindowTests
             await vm.Start(sandbox.Root);
             vm.Summary = "draft";
             Assert.Equal("+1 -1", vm.Tracking);
+            var badge = view.FindControl<Border>("PushBadge")!;
+            Assert.True(badge.IsVisible);
+            Assert.Equal("1", ((TextBlock)badge.Child!).Text);
             async Task Answer(string action)
             {
                 await Idle(vm);
@@ -778,6 +800,7 @@ public sealed partial class WindowTests
             Assert.True(File.Exists(extra));
             await Answer("Reset permanently");
             Assert.Equal(target, vm.State.Head);
+            Assert.False(badge.IsVisible);
             Assert.Equal("+0 -0", vm.Tracking);
             Assert.Equal("incoming", vm.History[0].Summary);
             Assert.Equal("draft", vm.Summary);

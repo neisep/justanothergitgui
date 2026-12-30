@@ -21,6 +21,8 @@ public sealed record Change(string Path, char Code, bool Staged) : IFileRow
 
 public sealed record Snapshot(string Branch, string Head, string Tracking, List<Change> Changes)
 {
+    public string Upstream { get; init; } = "";
+    public int Outgoing { get; init; }
     public bool MergeInProgress { get; init; }
 
     public static Snapshot Parse(string raw)
@@ -57,11 +59,11 @@ public sealed record Snapshot(string Branch, string Head, string Tracking, List<
 
     private sealed class StatusReader(List<Change> previous, List<Change>? files = null)
     {
-        private string branch = "", head = "", tracking = "";
+        private string branch = "", head = "", tracking = "", upstream = "";
         private int next;
 
         public Snapshot Finish() => new(branch, head, tracking, files ??
-            (next == previous.Count ? previous : previous.GetRange(0, next)));
+            (next == previous.Count ? previous : previous.GetRange(0, next))) { Upstream = upstream };
 
         private bool Matches(int index, ReadOnlySpan<char> path, char code, bool staged) =>
             index < previous.Count && previous[index].Code == code &&
@@ -102,6 +104,7 @@ public sealed record Snapshot(string Branch, string Head, string Tracking, List<
                 {
                     if (entry.StartsWith("# branch.head ")) branch = entry[14..].ToString();
                     else if (entry.StartsWith("# branch.oid ")) head = entry[13..].ToString();
+                    else if (entry.StartsWith("# branch.upstream ")) upstream = entry[18..].ToString();
                     else if (entry.StartsWith("# branch.ab ")) tracking = entry[12..].ToString();
                     continue;
                 }

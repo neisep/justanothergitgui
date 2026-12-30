@@ -10,15 +10,12 @@ public partial class MainWindow
 {
     private readonly GitHub github;
     private readonly Action<string> openUrl;
-    private readonly AccountStore accounts = new();
-    private Account? account;
-    private bool saved;
     private static void Browse(string url) => Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
 
     private async void PullRequest(object? sender, RoutedEventArgs e) => await VM.Run("Pull request", async ct =>
     {
         var repo = new Repository(VM.Root, ct);
-        openUrl(await github.PullRequest(account, await repo.Origin(), VM.State.Branch, ct));
+        openUrl(await github.PullRequest(VM.GitHubAccount, await repo.Origin(), VM.State.Branch, ct));
     });
 
     private async Task<Account> DeviceSignIn(CancellationToken ct)
@@ -57,26 +54,25 @@ public partial class MainWindow
 
     private async void GitHubMenu(object? sender, RoutedEventArgs e) => await VM.Run("GitHub", async ct =>
     {
-        if (account == null)
+        if (VM.GitHubAccount == null)
         {
             switch (await GitHubChoices("GitHub", "Connect your GitHub account",
                 "Sign in with device code", "Load saved sign-in"))
             {
                 case "Load saved sign-in":
-                    account = await accounts.Load(ct);
-                    saved = true;
+                    await VM.LoadSignIn(ct);
                     break;
                 case "Sign in with device code":
-                    account = await DeviceSignIn(ct);
-                    if (await Confirm("Remember sign-in", $"Store {account.Login} in the OS keyring?"))
-                    {
-                        await accounts.Save(account, ct);
-                        saved = true;
-                    }
+                    var user = await DeviceSignIn(ct);
+                    var remember = await ActionDialog("Remember sign-in", DialogSize.Small,
+                        [Label($"Save the sign-in for {user.Login} in your system keyring and reconnect when the app starts?")],
+                        new Button { Content = "Remember sign-in" }, cancelText: "This session only");
+                    await VM.SignIn(user, remember != null, ct);
                     break;
                 default: VM.Report("GitHub cancelled"); return;
             }
         }
+        var account = VM.GitHubAccount!;
         switch (await GitHubChoices("GitHub · " + account.Login, "Signed in as " + account.Login,
             "Clone a repository", "Publish folder", "Sign out"))
         {
@@ -88,9 +84,8 @@ public partial class MainWindow
                 if (await chooseFolder("Folder to publish") is { } folder) await Publish(folder, account, ct);
                 break;
             case "Sign out":
-                if (saved) await accounts.Delete(ct);
-                account = null;
-                saved = false;
+                await VM.SignOut(ct);
+                VM.Report("Signed out of GitHub");
                 break;
         }
     });
