@@ -88,7 +88,8 @@ public sealed class GitCli(string directory, CancellationToken cancellation = de
             // Patch contents, on the other hand, may be in a legacy encoding.
             using var stdout = new StreamReader(process.StandardOutput.BaseStream,
                 patch ? Encoding.UTF8 : StrictUtf8, detectEncodingFromByteOrderMarks: false);
-            output = await reader(stdout).ConfigureAwait(false);
+            // A hook helper can outlive Git and keep either pipe open after cancellation.
+            output = await reader(stdout).WaitAsync(cancellation).ConfigureAwait(false);
         }
         catch (DecoderFallbackException error)
         {
@@ -106,7 +107,7 @@ public sealed class GitCli(string directory, CancellationToken cancellation = de
         finally
         {
             await process.WaitForExitAsync().ConfigureAwait(false);
-            stderr = await errorText.ConfigureAwait(false);
+            stderr = await errorText.WaitAsync(cancellation).ConfigureAwait(false);
         }
         cancellation.ThrowIfCancellationRequested();
         if (process.ExitCode == 0 || (differenceAllowed && process.ExitCode == 1))
