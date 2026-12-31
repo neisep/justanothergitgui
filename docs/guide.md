@@ -91,7 +91,9 @@ dotnet publish src/JustAnotherGitGui -c Release -r linux-x64 -p:PublishAot=true
 dotnet publish src/JustAnotherGitGui -c Release -r win-x64 --self-contained true -p:DebugType=none
 ```
 
-Look in `src/JustAnotherGitGui/bin/Release/net10.0/<rid>/publish/`. The [desktop workflow](../.github/workflows/build.yml) tests, packages, downloads and starts both clients. The Windows job also installs, updates and removes the app in a clean profile. It has read-only repository permissions and creates no release.
+Look in `src/JustAnotherGitGui/bin/Release/net10.0/<rid>/publish/`. Pushing a tag matching `v*` starts the [desktop workflow](../.github/workflows/build.yml). It tests, packages, downloads and starts both clients. The Windows job also installs, updates and removes the app in a clean profile.
+
+Once both jobs pass, a separate job creates a GitHub Release for the tag with generated release notes, the Linux archive, the portable Windows ZIP and the Windows installer. Only this job has write access to repository contents.
 
 ### Build Windows Setup
 
