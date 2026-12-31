@@ -1760,7 +1760,7 @@
 - Location: src/JustAnotherGitGui/Services/GitCli.cs:25
 - Namespace: JustAnotherGitGui.Services
 - Anchor: public Task<string> Run(params string[] args) => Execute(args);
-- Called-by: Repository.Status (src/JustAnotherGitGui/Services/Repository.cs:34), Repository.Switch (src/JustAnotherGitGui/Services/Branches.cs:22), Repository.CreateBranch (src/JustAnotherGitGui/Services/Branches.cs:45), Repository.RequireUnpublished (src/JustAnotherGitGui/Services/Branches.cs:53), Repository.MoveParent (src/JustAnotherGitGui/Services/Branches.cs:61), Repository.MoveCommitToNewBranch (src/JustAnotherGitGui/Services/Branches.cs:78), Repository.Commit (src/JustAnotherGitGui/Services/Repository.cs:175), Repository.Undo (src/JustAnotherGitGui/Services/Repository.cs:189)
+- Called-by: Repository.Status (src/JustAnotherGitGui/Services/Repository.cs:34), Repository.Switch (src/JustAnotherGitGui/Services/Branches.cs:22), Repository.CreateBranch (src/JustAnotherGitGui/Services/Branches.cs:45), Repository.RequireUnpublished (src/JustAnotherGitGui/Services/Branches.cs:53), Repository.MoveParent (src/JustAnotherGitGui/Services/Branches.cs:61), Repository.MoveCommitToNewBranch (src/JustAnotherGitGui/Services/Branches.cs:78), Repository.Commit (src/JustAnotherGitGui/Services/Repository.cs:175), Repository.Undo (src/JustAnotherGitGui/Services/Repository.cs:189), GitSafetyTests.CancellationDoesNotWaitForInheritedGitPipes (tests/JustAnotherGitGui.Tests/GitSafetyTests.cs:282)
 
 #### method GitCli.Execute
 - Location: src/JustAnotherGitGui/Services/GitCli.cs:30
@@ -2779,6 +2779,7 @@
 - Location: tests/JustAnotherGitGui.Tests/HistoryTests.cs:132
 - Namespace: JustAnotherGitGui.Tests
 - Anchor: internal static async Task WaitUntil(Func<bool> ready)
+- Called-by: GitSafetyTests.CancellationDoesNotWaitForInheritedGitPipes (tests/JustAnotherGitGui.Tests/GitSafetyTests.cs:282)
 
 #### method HistoryTests.MissingSelectionAfterAmendKeepsLongHistoryPaged
 - Location: tests/JustAnotherGitGui.Tests/HistoryTests.cs:11
@@ -6299,3 +6300,11 @@
 - Location: tests/JustAnotherGitGui.Tests/GitSafetyTests.cs:234
 - Namespace: JustAnotherGitGui.Tests
 - Anchor: public async Task UnreachableTagDestinationPreservesLocalTagAndRejectsRetryOnANewerCommit()
+
+#### method GitSafetyTests.CancellationDoesNotWaitForInheritedGitPipes
+- Location: tests/JustAnotherGitGui.Tests/GitSafetyTests.cs:282
+- Namespace: JustAnotherGitGui.Tests
+- Anchor: public async Task CancellationDoesNotWaitForInheritedGitPipes()
+- Summary: Checks that cancellation returns while a detached Git helper still holds the output pipes open.
+- Tags: Git, cancellation, hook, timeout, avbrott
+- Calls: GitCli.Run (src/JustAnotherGitGui/Services/GitCli.cs:25), HistoryTests.WaitUntil (tests/JustAnotherGitGui.Tests/HistoryTests.cs:132)

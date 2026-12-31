@@ -277,4 +277,38 @@ public sealed class GitSafetyTests : IDisposable
         await box.Repo.Tag(name, confirmRetry: () => Task.FromResult(true));
         Assert.Equal(vm.State.Head, (await remote.Run("rev-parse", "refs/tags/" + name)).Trim());
     }
+
+    [Fact]
+    public async Task CancellationDoesNotWaitForInheritedGitPipes()
+    {
+        await box.Init();
+        using var cancellation = new CancellationTokenSource();
+        var git = new GitCli(box.Root, cancellation.Token);
+        // The intermediate shell exits, leaving a helper outside Git's process tree
+        // with both output pipes open until the test releases it.
+        var alias = """
+            alias.holdpipes=!hold() {
+                i=0
+                while test "$i" -lt 200 && ! test -f .git/release; do
+                    sleep 0.05
+                    i=$((i+1))
+                done
+                : > .git/finished
+            }
+            (hold &)
+            : > .git/started
+            """.ReplaceLineEndings("\n");
+        var command = git.Run("-c", alias, "holdpipes");
+        try
+        {
+            await HistoryTests.WaitUntil(() => File.Exists(Path.Combine(box.Root, ".git/started")));
+            cancellation.Cancel();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => command.WaitAsync(TimeSpan.FromSeconds(3)));
+        }
+        finally
+        {
+            box.Write(".git/release", "");
+            await HistoryTests.WaitUntil(() => File.Exists(Path.Combine(box.Root, ".git/finished")));
+        }
+    }
 }
