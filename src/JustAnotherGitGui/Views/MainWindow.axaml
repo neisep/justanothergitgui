@@ -54,11 +54,11 @@
   <Grid RowDefinitions="Auto,*,31">
     <Border x:Name="MainToolbar" Height="51" IsVisible="{Binding !#MergeHost.IsVisible}"
             BorderBrush="#303744" BorderThickness="0,0,0,1" Background="#202633" Padding="14,0">
-      <Grid ColumnDefinitions="Auto,*,Auto" IsHitTestVisible="{Binding !Busy}">
-        <StackPanel Orientation="Horizontal" Spacing="6">
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" IsHitTestVisible="{Binding !Busy}">
+        <Grid ColumnDefinitions="Auto,Auto,Auto,*" ColumnSpacing="6">
           <TextBlock Classes="icon" Text="{x:Static nf:Dev.Git}" Foreground="#F35A38" FontSize="24" Margin="0,0,10,0"
                      IsVisible="{Binding HasRepo}"/>
-          <Button x:Name="Repositories" ToolTip.Tip="{Binding Root}">
+          <Button Grid.Column="1" x:Name="Repositories" ToolTip.Tip="{Binding Root}">
             <Button.Flyout>
               <Flyout Placement="BottomEdgeAlignedLeft" VerticalOffset="6" FlyoutPresenterClasses="workspaceMenu"
                       Opened="RepositoriesOpened">
@@ -110,6 +110,13 @@
                         <TextBlock Text="Close current repository"/>
                       </StackPanel>
                     </Button>
+                    <Border IsVisible="{Binding HasRepo}" Background="#303744" Height="1" Margin="4,5"/>
+                    <Button Classes="menuRow" x:Name="WorktreesAction" Click="Worktrees" IsVisible="{Binding HasRepo}">
+                      <StackPanel Orientation="Horizontal" Spacing="10">
+                        <TextBlock Classes="icon" Width="18" Foreground="#9BA9BE" Text="{x:Static nf:Oct.GitBranch}"/>
+                        <TextBlock Text="Worktrees &amp; agents…"/>
+                      </StackPanel>
+                    </Button>
                   </StackPanel>
                 </StackPanel>
               </Flyout>
@@ -120,8 +127,8 @@
               <TextBlock Classes="icon" FontSize="12" Text="{x:Static nf:Oct.ChevronDown}"/>
             </StackPanel>
           </Button>
-          <Border Width="1" Height="24" Background="#303744" Margin="4,0" IsVisible="{Binding HasRepo}"/>
-          <Button x:Name="BranchButton" IsVisible="{Binding HasRepo}">
+          <Border Grid.Column="2" Width="1" Height="24" Background="#303744" Margin="4,0" IsVisible="{Binding HasRepo}"/>
+          <Button Grid.Column="3" HorizontalAlignment="Left" x:Name="BranchButton" IsVisible="{Binding HasRepo}">
             <Button.Flyout>
               <Flyout Placement="BottomEdgeAlignedLeft" VerticalOffset="6" FlyoutPresenterClasses="workspaceMenu"
                       Opened="BranchesOpened" Closed="BranchesClosed">
@@ -172,22 +179,28 @@
                 </StackPanel>
               </Flyout>
             </Button.Flyout>
-            <StackPanel Orientation="Horizontal" Spacing="9">
+            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="9">
               <TextBlock Classes="icon" Text="{x:Static nf:Oct.GitBranch}"/>
-              <TextBlock Text="{Binding Branch}" MaxWidth="210" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Branch}"/>
-              <TextBlock Classes="icon" FontSize="12" Text="{x:Static nf:Oct.ChevronDown}"/>
-            </StackPanel>
+              <TextBlock Grid.Column="1" Text="{Binding Branch}" MaxWidth="210" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Branch}"/>
+              <TextBlock Grid.Column="2" Classes="icon" FontSize="12" Text="{x:Static nf:Oct.ChevronDown}"/>
+            </Grid>
           </Button>
-        </StackPanel>
-        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8">
+        </Grid>
+        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
           <Button Command="{Binding ReloadCommand}" ToolTip.Tip="Refresh (F5)" IsVisible="{Binding HasRepo}">
             <TextBlock Classes="icon" Text="{x:Static nf:Oct.Sync}"/>
           </Button>
-          <Button x:Name="FetchButton" Click="Fetch" Content="Fetch" IsVisible="{Binding HasRepo}"/>
-          <Button x:Name="PullButton" Click="Pull" IsVisible="{Binding HasRepo}">
+          <Button x:Name="OriginAction" Click="AddOrigin" IsVisible="{Binding CanAddOrigin}">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <TextBlock Classes="icon" Text="{x:Static nf:Oct.Link}"/>
+              <TextBlock Text="Add origin…"/>
+            </StackPanel>
+          </Button>
+          <Button x:Name="FetchButton" Click="Fetch" Content="Fetch" IsVisible="{Binding HasOrigin}"/>
+          <Button x:Name="PullButton" Click="Pull" IsVisible="{Binding HasOrigin}">
             <StackPanel Orientation="Horizontal" Spacing="8"><TextBlock Classes="icon" Text="{x:Static nf:Oct.Download}"/><TextBlock Text="Pull"/></StackPanel>
           </Button>
-          <Button x:Name="PushButton" Click="Push" IsVisible="{Binding HasRepo}">
+          <Button x:Name="PushButton" Click="Push" IsVisible="{Binding HasOrigin}">
             <StackPanel Orientation="Horizontal" Spacing="8">
               <TextBlock Classes="icon" Text="{x:Static nf:Oct.Upload}"/>
               <TextBlock Text="Push"/>
@@ -198,73 +211,29 @@
               </Border>
             </StackPanel>
           </Button>
+          <Button x:Name="PullRequestAction" Click="PullRequest" IsVisible="{Binding CanOpenPullRequest}"
+                  ToolTip.Tip="Open pull request on GitHub" AutomationProperties.Name="Open pull request">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <TextBlock Classes="icon" Text="{x:Static nf:Oct.GitPullRequest}"/>
+              <TextBlock Text="Open pull request"/>
+            </StackPanel>
+          </Button>
           <Button x:Name="MoreButton" Content="•••" ToolTip.Tip="More actions">
             <Button.Flyout>
               <Flyout Placement="BottomEdgeAlignedRight" VerticalOffset="6" FlyoutPresenterClasses="workspaceMenu"
                       Closed="MoreClosed">
                 <Grid Margin="8" KeyDown="MoreKeyDown">
                   <StackPanel Width="238" x:Name="MoreActions">
-                    <Button Classes="menuRow" Click="OpenFolder">
-                      <StackPanel Orientation="Horizontal" Spacing="10">
-                        <TextBlock Classes="icon" Width="18" Foreground="#9BA9BE" Text="{x:Static nf:Oct.FileDirectoryOpenFill}"/>
-                        <TextBlock Text="Open repository…"/>
-                      </StackPanel>
-                    </Button>
-                    <Button Classes="menuRow" Click="Clone">
-                      <StackPanel Orientation="Horizontal" Spacing="10">
-                        <TextBlock Classes="icon" Width="18" Foreground="#9BA9BE" Text="{x:Static nf:Oct.RepoClone}"/>
-                        <TextBlock Text="Clone…"/>
-                      </StackPanel>
-                    </Button>
                     <Button Classes="menuRow" x:Name="GitHubAction" Click="GitHubMenu">
                       <StackPanel Orientation="Horizontal" Spacing="10">
                         <TextBlock Classes="icon" Width="18" Foreground="#9BA9BE" Text="{x:Static nf:Oct.MarkGithub}"/>
                         <TextBlock Text="GitHub…"/>
                       </StackPanel>
                     </Button>
-                    <Border IsVisible="{Binding HasRepo}" Background="#303744" Height="1" Margin="4,5"/>
-                    <Button Classes="menuRow" x:Name="WorktreesAction" Click="Worktrees" IsVisible="{Binding HasRepo}">
-                      <StackPanel Orientation="Horizontal" Spacing="10">
-                        <TextBlock Classes="icon" Width="18" Foreground="#9BA9BE" Text="{x:Static nf:Oct.GitBranch}"/>
-                        <TextBlock Text="Worktrees &amp; agents…"/>
-                      </StackPanel>
-                    </Button>
-                    <Button Classes="menuRow" Click="TagRelease" IsVisible="{Binding HasRepo}" x:Name="TagAction">
+                    <Button Classes="menuRow" Click="TagRelease" IsVisible="{Binding CanCreateTag}" x:Name="TagAction">
                       <StackPanel Orientation="Horizontal" Spacing="10">
                         <TextBlock Classes="icon" Width="18" Foreground="#9BA9BE" Text="{x:Static nf:Oct.Tag}"/>
                         <TextBlock Text="Create tag…"/>
-                      </StackPanel>
-                    </Button>
-                    <Button Classes="menuRow" Click="AddOrigin" IsVisible="{Binding HasRepo}" x:Name="OriginAction">
-                      <StackPanel Orientation="Horizontal" Spacing="10">
-                        <TextBlock Classes="icon" Width="18" Foreground="#9BA9BE" Text="{x:Static nf:Oct.Link}"/>
-                        <TextBlock Text="Add origin…"/>
-                      </StackPanel>
-                    </Button>
-                    <Button Classes="menuRow" x:Name="PullRequestAction" Click="PullRequest" IsVisible="{Binding HasRepo}">
-                      <StackPanel Orientation="Horizontal" Spacing="10">
-                        <TextBlock Classes="icon" Width="18" Foreground="#9BA9BE" Text="{x:Static nf:Oct.GitPullRequest}"/>
-                        <TextBlock Text="Open pull request…"/>
-                      </StackPanel>
-                    </Button>
-                    <Border IsVisible="{Binding HasRepo}" Background="#303744" Height="1" Margin="4,5"/>
-                    <Button Classes="menuRow" x:Name="MoveAction" Click="MoveLastCommit" IsVisible="{Binding HasRepo}"
-                            IsEnabled="{Binding !NoHistory}">
-                      <StackPanel Orientation="Horizontal" Spacing="10">
-                        <TextBlock Classes="icon" Width="18" Foreground="#9BA9BE" Text="{x:Static nf:Oct.GitBranch}"/>
-                        <TextBlock Text="Move last commit…"/>
-                      </StackPanel>
-                    </Button>
-                    <Button Classes="menuRow" Click="Undo" IsVisible="{Binding HasRepo}">
-                      <StackPanel Orientation="Horizontal" Spacing="10">
-                        <TextBlock Classes="icon" Width="18" Foreground="#9BA9BE" Text="{x:Static nf:Oct.ArrowLeft}"/>
-                        <TextBlock Text="Undo last commit…"/>
-                      </StackPanel>
-                    </Button>
-                    <Button Classes="menuRow" x:Name="ResetAction" Click="ResetRemote" IsVisible="{Binding HasRepo}">
-                      <StackPanel Orientation="Horizontal" Spacing="10">
-                        <TextBlock Classes="icon" Width="18" Foreground="#F48D97" Text="{x:Static nf:Oct.Trash}"/>
-                        <TextBlock Text="Reset to origin…"/>
                       </StackPanel>
                     </Button>
                     <Border Background="#303744" Height="1" Margin="4,5"/>
@@ -280,16 +249,23 @@
                         <TextBlock Text="Activity log"/>
                       </StackPanel>
                     </Button>
+                    <Border IsVisible="{Binding CanReset}" Background="#303744" Height="1" Margin="4,5"/>
+                    <Button Classes="menuRow" x:Name="ResetAction" Click="ResetRemote" IsVisible="{Binding CanReset}">
+                      <StackPanel Orientation="Horizontal" Spacing="10">
+                        <TextBlock Classes="icon" Width="18" Foreground="#F48D97" Text="{x:Static nf:Oct.Trash}"/>
+                        <TextBlock Text="Reset to origin…"/>
+                      </StackPanel>
+                    </Button>
                   </StackPanel>
                   <StackPanel Width="316" x:Name="ActionForm" IsVisible="False" Spacing="8" Margin="4">
                     <DockPanel>
                       <Button x:Name="ActionBack" DockPanel.Dock="Left" Click="BackToActions" ToolTip.Tip="Back to actions">
                         <TextBlock Classes="icon" Text="{x:Static nf:Oct.ArrowLeft}"/>
                       </Button>
-                      <TextBlock Classes="title" x:Name="ActionTitle" Margin="6,0"/>
+                      <TextBlock Classes="title" Text="Create tag" Margin="6,0"/>
                     </DockPanel>
                     <TextBlock Classes="subtle" x:Name="ActionHint" TextWrapping="Wrap" Margin="4,0,4,4"/>
-                    <TextBox x:Name="ActionInput" TextChanged="ValidateAction"/>
+                    <TextBox x:Name="ActionInput" PlaceholderText="v1.2.3" TextChanged="ValidateAction"/>
                     <TextBlock x:Name="VersionHint" Classes="subtle" IsVisible="False" Margin="4,0"
                                Text="Enter a version such as v1.2.3 or v1.2.3-rc.1."/>
                     <Button x:Name="UseSuggestion" Click="UseSuggestedVersion" IsVisible="False">
@@ -298,7 +274,7 @@
                         <TextBlock x:Name="SuggestedVersion" MaxWidth="130" TextTrimming="CharacterEllipsis"/>
                       </StackPanel>
                     </Button>
-                    <Button x:Name="ApplyAction" Classes="commit" Click="RunAction"/>
+                    <Button x:Name="ApplyAction" Content="Create tag" Classes="commit" Click="RunAction"/>
                   </StackPanel>
                 </Grid>
               </Flyout>
@@ -427,10 +403,9 @@
         <Grid RowDefinitions="41,Auto,*,Auto">
           <Border BorderBrush="#303744" BorderThickness="0,0,0,1" Padding="12,0">
             <DockPanel>
-              <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" IsVisible="{Binding TreeView}">
-                <Button Classes="fileMode" Click="ExpandFiles" ToolTip.Tip="Expand all folders"><TextBlock Classes="icon" Text="{x:Static nf:Oct.Unfold}"/></Button>
-                <Button Classes="fileMode" Click="CollapseFiles" ToolTip.Tip="Collapse all folders"><TextBlock Classes="icon" Text="{x:Static nf:Oct.Fold}"/></Button>
-              </StackPanel>
+              <Button DockPanel.Dock="Right" x:Name="FolderToggle" Classes="fileMode" IsVisible="False">
+                <TextBlock Classes="icon"/>
+              </Button>
               <TextBlock Classes="title" Text="Source control"/>
             </DockPanel>
           </Border>
@@ -541,6 +516,30 @@
                     <TextBlock Classes="icon" Text="{x:Static nf:Oct.ScreenFull}"/>
                     <TextBlock Text="All history" IsVisible="{Binding !FullHistory}"/>
                     <TextBlock Text="Back to diff" IsVisible="{Binding FullHistory}"/>
+                  </StackPanel>
+                </Button>
+                <Button DockPanel.Dock="Right" x:Name="LastCommitButton" IsVisible="{Binding CanEditTip}">
+                  <Button.Flyout>
+                    <Flyout Placement="BottomEdgeAlignedRight" FlyoutPresenterClasses="workspaceMenu">
+                      <StackPanel x:Name="LastCommitActions" Width="214" Margin="8">
+                        <Button Classes="menuRow" x:Name="MoveAction" IsVisible="{Binding CanMoveTip}" Click="MoveLastCommit">
+                          <StackPanel Orientation="Horizontal" Spacing="10">
+                            <TextBlock Classes="icon" Width="18" Foreground="#9BA9BE" Text="{x:Static nf:Oct.GitBranch}"/>
+                            <TextBlock Text="Move last commit…"/>
+                          </StackPanel>
+                        </Button>
+                        <Button Classes="menuRow" Click="Undo" x:Name="UndoAction">
+                          <StackPanel Orientation="Horizontal" Spacing="10">
+                            <TextBlock Classes="icon" Width="18" Foreground="#9BA9BE" Text="{x:Static nf:Oct.ArrowLeft}"/>
+                            <TextBlock Text="Undo last commit…"/>
+                          </StackPanel>
+                        </Button>
+                      </StackPanel>
+                    </Flyout>
+                  </Button.Flyout>
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <TextBlock Text="Last commit"/>
+                    <TextBlock Classes="icon" Text="{x:Static nf:Oct.ChevronDown}"/>
                   </StackPanel>
                 </Button>
                 <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Command="{Binding ToggleHistoryCommand}">

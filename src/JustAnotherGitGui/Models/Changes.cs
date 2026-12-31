@@ -165,6 +165,7 @@ public sealed record Snapshot(string Branch, string Head, string Tracking, List<
 
 public sealed record CommitInfo(string Hash, string Summary, string Author, string Time, string Body)
 {
+    internal bool HasSingleParent { get; init; }
     public string ShortId => Hash[..7];
     public string Details => $"{Hash}  ·  {Author}  ·  {Time}\n{Summary}\n{Body}".TrimEnd();
 }

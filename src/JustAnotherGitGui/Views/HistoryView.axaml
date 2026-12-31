@@ -110,10 +110,9 @@
               <TextBlock Classes="subtle" Text="{Binding Files.Length}"/>
             </Border>
           </StackPanel>
-          <StackPanel HorizontalAlignment="Right" Orientation="Horizontal" IsVisible="{Binding TreeView}" Margin="0,0,6,0">
-            <Button Click="ExpandFiles" Padding="5" ToolTip.Tip="Expand all folders"><TextBlock Classes="icon" Text="{x:Static nf:Oct.Unfold}"/></Button>
-            <Button Click="CollapseFiles" Padding="5" ToolTip.Tip="Collapse all folders"><TextBlock Classes="icon" Text="{x:Static nf:Oct.Fold}"/></Button>
-          </StackPanel>
+          <Button x:Name="FolderToggle" HorizontalAlignment="Right" IsVisible="False" Padding="5" Margin="0,0,6,0">
+            <TextBlock Classes="icon"/>
+          </Button>
           <views:FileList x:Name="FileRows" Grid.Row="1"/>
         </Grid>
       </Border>

@@ -123,11 +123,16 @@ public sealed partial class WindowTests
                 more.Flyout!.ShowAt(more);
                 Press(view, "TagAction");
                 Press(view, "ActionBack");
+                more.Flyout.Hide();
+                Assert.True(view.FindControl<Button>("OriginAction")!.IsEffectivelyVisible);
                 Press(view, "OriginAction");
                 await Task.Delay(100);
                 Assert.False(suggestion.IsVisible);
                 Assert.True(string.IsNullOrEmpty(input.Text));
-                Press(view, "ActionBack");
+                await Answer(view, "Add origin", "Cancel");
+                await Idle(vm);
+                Assert.False(await sandbox.Repo.HasOrigin());
+                more.Flyout.ShowAt(more);
                 Press(view, "TagAction");
                 input.Text = "v2.0.0-rc.1";
                 await Until(() => suggestion.IsVisible);

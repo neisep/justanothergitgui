@@ -70,9 +70,9 @@ public sealed partial class WindowTests
             try
             {
                 await vm.Start(box.Root);
-                var more = view.FindControl<Button>("MoreButton")!;
+                var more = view.FindControl<Button>("LastCommitButton")!;
                 more.Flyout!.ShowAt(more);
-                var menu = view.FindControl<StackPanel>("MoreActions")!;
+                var menu = view.FindControl<StackPanel>("LastCommitActions")!;
                 var undo = menu.GetLogicalDescendants().OfType<TextBlock>()
                     .Single(t => t.Text == "Undo last commit…").FindLogicalAncestorOfType<Button>()!;
                 undo.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));

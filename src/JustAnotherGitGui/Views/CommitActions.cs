@@ -25,16 +25,29 @@ public partial class MainWindow
         var state = VM.State;
         var tab = VM.Active;
         var move = new MenuItem { Header = "Move commit to new branch…",
-            IsEnabled = commit.Hash == state.Head && !state.IsDetached };
-        if (!move.IsEnabled)
+            IsEnabled = commit.Hash == state.Head && VM.CanMoveTip };
+        var undo = new MenuItem { Header = "Undo last commit…", IsEnabled = commit.Hash == state.Head && VM.CanEditTip };
+        if (!undo.IsEnabled)
+        {
+            foreach (var item in new[] { move, undo })
+            {
+                ToolTip.SetShowOnDisabled(item, true);
+                ToolTip.SetTip(item, "Requires the latest commit on a local branch with no merge or conflicts.");
+            }
+        }
+        else if (!move.IsEnabled)
         {
             ToolTip.SetShowOnDisabled(move, true);
-            ToolTip.SetTip(move, "Only the latest commit on the current local branch can be moved.");
+            ToolTip.SetTip(move, "Only commits with a single parent can be moved.");
         }
-        var menu = new ContextMenu { ItemsSource = new[] { move } };
+        var menu = new ContextMenu { ItemsSource = new[] { move, undo } };
         move.Click += async (_, _) =>
         {
             if (VM.Active == tab) await MoveCommit(commit, state);
+        };
+        undo.Click += async (_, _) =>
+        {
+            if (VM.Active == tab && commit.Hash == state.Head) await UndoCommit(state);
         };
         row.ContextMenu = menu;
         menu.Closed += (_, _) => row.ContextMenu = null;

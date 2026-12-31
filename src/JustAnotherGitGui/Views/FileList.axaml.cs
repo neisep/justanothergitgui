@@ -48,6 +48,33 @@ public partial class FileList : ListBox
         AddHandler(KeyDownEvent, FolderKey, RoutingStrategies.Tunnel);
     }
 
+    internal static void ConnectFolderToggle(Button button, params FileList[] lists)
+    {
+        bool ExpandNext() => lists.Any(list => list.tree.HasCollapsedFolders);
+
+        void UpdateButton()
+        {
+            button.IsVisible = lists.Any(list => list.tree.HasFolders);
+            var expand = ExpandNext();
+            var label = expand ? "Expand all folders" : "Collapse all folders";
+            ((TextBlock)button.Content!).Text = expand ? Oct.Unfold : Oct.Fold;
+            ToolTip.SetTip(button, label);
+            Avalonia.Automation.AutomationProperties.SetName(button, label);
+        }
+
+        foreach (var list in lists)
+            list.PropertyChanged += (_, e) =>
+            {
+                if (e.Property == ItemsSourceProperty) UpdateButton();
+            };
+        button.Click += (_, _) =>
+        {
+            var expand = ExpandNext();
+            foreach (var list in lists) list.ExpandAll(expand);
+        };
+        UpdateButton();
+    }
+
     public void ResetTree() => tree = new();
 
     public void Update(Change[] files, bool showTree, Change? selected, string? filter = null)

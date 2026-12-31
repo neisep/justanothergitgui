@@ -14,7 +14,7 @@ public sealed partial class WindowTests
 {
     private static void ShowWorktrees(MainWindow view)
     {
-        var menu = view.FindControl<Button>("MoreButton")!;
+        var menu = view.FindControl<Button>("Repositories")!;
         menu.Flyout!.ShowAt(menu);
         Assert.True(view.FindControl<Button>("WorktreesAction")!.IsVisible);
         Press(view, "WorktreesAction");

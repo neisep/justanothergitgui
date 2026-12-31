@@ -19,7 +19,7 @@ namespace JustAnotherGitGui.Views;
 public partial class MainWindow : Window
 {
     private MainViewModel VM => (MainViewModel)DataContext!;
-    private bool ToolbarOpen => BranchButton.Flyout?.IsOpen == true ||
+    private bool ToolbarOpen => LastCommitButton.Flyout?.IsOpen == true || BranchButton.Flyout?.IsOpen == true ||
         Repositories.Flyout?.IsOpen == true || MoreButton.Flyout?.IsOpen == true;
     private bool ready;
 
@@ -39,7 +39,9 @@ public partial class MainWindow : Window
         DragDrop.AddDragLeaveHandler(Welcome, (_, _) => DropFrame.IsVisible = false);
         DragDrop.AddDropHandler(Welcome, WelcomeDrop);
         RepoActions.AddHandler(Button.ClickEvent, (_, _) => Repositories.Flyout?.Hide());
+        LastCommitActions.AddHandler(Button.ClickEvent, (_, _) => LastCommitButton.Flyout?.Hide());
         MoreActions.AddHandler(Button.ClickEvent, (_, _) => MoreButton.Flyout?.Hide());
+        FileList.ConnectFolderToggle(FolderToggle, Changes, Index);
         foreach (var list in new[] { Changes, Index })
         {
             list.FileChosen += FileSelected;
@@ -47,7 +49,8 @@ public partial class MainWindow : Window
             list.ActionRequested += ToggleFile;
             list.PropertyChanged += (_, e) =>
             {
-                if (ready && e.Property == ItemsControl.ItemsSourceProperty) ArrangeFiles();
+                if (!ready || e.Property != ItemsControl.ItemsSourceProperty) return;
+                ArrangeFiles();
             };
         }
         DataContextChanged += (_, _) =>
@@ -118,16 +121,6 @@ public partial class MainWindow : Window
         if (VM.TreeView == tree) return;
         try { VM.Configure(VM.Settings with { FileTreeView = tree }); }
         catch (Exception ex) { VM.Report(ex.Message, true); }
-    }
-
-    private void ExpandFiles(object? sender, RoutedEventArgs e) => ExpandFiles(true);
-    private void CollapseFiles(object? sender, RoutedEventArgs e) => ExpandFiles(false);
-
-    private void ExpandFiles(bool expand)
-    {
-        Changes.ExpandAll(expand);
-        Index.ExpandAll(expand);
-        ArrangeFiles();
     }
 
     private void ArrangeFiles()
@@ -306,9 +299,10 @@ public partial class MainWindow : Window
         });
     }
 
-    private async void Undo(object? sender, RoutedEventArgs e) => await VM.Use("Undo", async repo =>
+    private async void Undo(object? sender, RoutedEventArgs e) => await UndoCommit(VM.State);
+
+    private Task UndoCommit(Snapshot expected) => VM.Use("Undo", async repo =>
     {
-        var expected = VM.State;
         if (expected.IsDetached || expected.Head == "(initial)" || expected.MergeInProgress)
             throw new InvalidOperationException("Undo requires a local branch with a commit and no merge in progress.");
         if (await Confirm("Undo last commit", $"Move {expected.Branch} back one commit and keep the changes staged?"))

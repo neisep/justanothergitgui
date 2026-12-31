@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
@@ -51,11 +52,11 @@ public sealed partial class WindowTests
         }
     }
 
-    private static void OpenGitHub(MainWindow view, string action = "GitHubAction")
+    private static void OpenGitHub(MainWindow view)
     {
         var more = view.FindControl<Button>("MoreButton")!;
         more.Flyout!.ShowAt(more);
-        view.FindControl<Button>(action)!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Press(view, "GitHubAction");
     }
 
     private static async Task Answer(MainWindow view, string title, string action,
@@ -69,6 +70,169 @@ public sealed partial class WindowTests
         inspect?.Invoke(dialog);
         var button = controls.OfType<Button>().Single(b => Equals(b.Content, action));
         button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+    }
+
+    [Theory]
+    [InlineData("select")]
+    [InlineData("cancel")]
+    [InlineData("manual")]
+    [InlineData("empty")]
+    [InlineData("error")]
+    public async Task SignedInAddOriginOffersSearchAndManualUrls(string mode)
+    {
+        using var sandbox = new Sandbox();
+        await sandbox.Init();
+        var mock = new GitHubTests.Mock(mode == "empty" ? "[]" :
+            """[{"full_name":"me/project"},{"full_name":"team/Private.App"}]""")
+        {
+            Status = mode == "error" ? System.Net.HttpStatusCode.Forbidden : System.Net.HttpStatusCode.OK
+        };
+        using var http = new HttpClient(mock);
+        await Session.Value.Dispatch(async () =>
+        {
+            var vm = new MainViewModel(sandbox.Storage, new TestAccounts());
+            var view = new MainWindow(new GitHub(http), _ => throw new InvalidOperationException())
+                { DataContext = vm, Width = 960, Height = 620 };
+            view.Show();
+            try
+            {
+                await vm.Start(sandbox.Root);
+                await vm.SignIn(new Account("private-token", "test"), false, default);
+                Press(view, "OriginAction");
+                await Until(() => view.OwnedWindows.Any(w => w.Title == "Choose origin"));
+                var dialog = view.OwnedWindows.Single();
+                var controls = dialog.GetLogicalDescendants().ToArray();
+                var list = controls.OfType<ListBox>().Single();
+                var add = controls.OfType<Button>().Single(b => Equals(b.Content, "Add origin"));
+                Assert.False(add.IsEnabled);
+                if (mode is "empty" or "error")
+                {
+                    var message = mode == "empty" ? "No GitHub repositories" : "Could not load";
+                    await Until(() => controls.OfType<TextBlock>().Any(t => t.Text?.Contains(message) == true));
+                    Assert.Empty(list.Items);
+                }
+                else
+                {
+                    await Until(() => list.ItemCount == 2);
+                    var search = controls.OfType<TextBox>().Single();
+                    list.SelectedIndex = 0;
+                    Assert.True(add.IsEnabled);
+                    search.Text = "missing";
+                    await Until(() => list.ItemCount == 0);
+                    Assert.False(add.IsEnabled);
+                    search.Text = " TEAM/private ";
+                    await Until(() => list.ItemCount == 1);
+                    Assert.Equal("team/Private.App", list.Items[0]);
+                    list.SelectedIndex = 0;
+                    Assert.True(add.IsEnabled);
+                    if (mode == "select") Capture(dialog, "github-add-origin");
+                }
+                Assert.False(await sandbox.Repo.HasOrigin());
+                if (mode == "cancel") await Answer(view, "Choose origin", "Cancel");
+                else if (mode == "select") await Answer(view, "Choose origin", "Add origin");
+                else
+                {
+                    await Answer(view, "Choose origin", "Enter remote URL manually…");
+                    await Answer(view, "Add origin", "Continue", w =>
+                        w.GetLogicalDescendants().OfType<TextBox>().Single().Text = "git@example.org:team/other.git");
+                }
+                await Idle(vm);
+                Assert.Single(mock.Paths);
+                Assert.Equal(mode != "cancel", await sandbox.Repo.HasOrigin());
+                if (mode != "cancel")
+                {
+                    Assert.Equal(mode == "select" ? "https://github.com/team/Private.App.git" : "git@example.org:team/other.git",
+                        await sandbox.Repo.Origin());
+                    Assert.DoesNotContain("private-token", File.ReadAllText(Path.Combine(sandbox.Root, ".git/config")));
+                    Assert.True(view.FindControl<Button>("PushButton")!.IsEffectivelyVisible);
+                }
+            }
+            finally { view.Close(); }
+            return true;
+        }, CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(25));
+    }
+
+    // Exercise Git push and its SSH URL without making a network connection.
+    private static async Task LocalGitHubPush(Sandbox sandbox)
+    {
+        await sandbox.Git.Run("init", "--bare", Path.Combine(sandbox.Folder, "pr.git"));
+        await sandbox.Git.Run("config", "ssh.variant", "simple");
+        await sandbox.Git.Run("config", "core.sshCommand", "git receive-pack ../pr.git #");
+        await sandbox.Git.Run("config", "remote.origin.pushurl", "git@github.com:test/repo.git");
+    }
+
+    [Fact]
+    public async Task PullRequestRequiresSuccessfulSignedInPushToCurrentGitHubTarget()
+    {
+        using var sandbox = new Sandbox();
+        await sandbox.Init();
+        await sandbox.Git.Run("commit", "--allow-empty", "-m", "base");
+        await sandbox.Repo.AddOrigin("https://github.com/other/source.git");
+        await LocalGitHubPush(sandbox);
+        const string release = """{"default_branch":"release"}""";
+        var mock = new GitHubTests.Mock("""{"default_branch":"main"}""", "{}", release, release,
+            """{"default_branch":"topic"}""", release, release);
+        using var http = new HttpClient(mock);
+        await Session.Value.Dispatch(async () =>
+        {
+            var vm = new MainViewModel(sandbox.Storage, new TestAccounts());
+            var view = new MainWindow(new GitHub(http), _ => throw new InvalidOperationException())
+                { DataContext = vm, Width = 960, Height = 620 };
+            view.Show();
+            try
+            {
+                await vm.Start(sandbox.Root);
+                var pr = view.FindControl<Button>("PullRequestAction")!;
+                async Task Push(bool visible, bool fail = false)
+                {
+                    Press(view, "PushButton");
+                    await Until(() => !vm.Busy);
+                    view.UpdateLayout();
+                    Assert.True(vm.Failed == fail, vm.Message);
+                    Assert.Equal(visible, pr.IsEffectivelyVisible);
+                }
+                await Push(false);
+                await vm.SignIn(new Account("private-token", "test"), false, default);
+                Assert.False(pr.IsVisible);
+                await sandbox.Git.Run("config", "core.sshCommand", "false");
+                await Push(false, true);
+                await sandbox.Git.Run("config", "core.sshCommand", "git receive-pack ../pr.git #");
+                Assert.Empty(mock.Paths);
+                await Push(false);
+                Assert.Equal("/repos/test/repo", Assert.Single(mock.Paths));
+                await Push(false);
+                Assert.Contains("Push completed", vm.Message);
+                Assert.Contains("default branch", vm.Message);
+                await Push(true);
+                Capture(view, "pull-request-after-push");
+                var push = view.FindControl<Button>("PushButton")!;
+                var more = view.FindControl<Button>("MoreButton")!;
+                double Right(Control control) => control.TranslatePoint(default, view)!.Value.X + control.Bounds.Width;
+                Assert.True(Right(push) <= pr.TranslatePoint(default, view)!.Value.X);
+                Assert.True(Right(pr) <= more.TranslatePoint(default, view)!.Value.X);
+                Assert.True(Right(more) <= view.ClientSize.Width);
+                await sandbox.Git.Run("commit", "--allow-empty", "-m", "new local commit");
+                await vm.Reload();
+                Assert.False(pr.IsVisible);
+                await Push(true);
+                await sandbox.Git.Run("switch", "-c", "topic");
+                await vm.Reload();
+                Assert.False(pr.IsVisible);
+                await Push(false);
+                await Push(true);
+                await sandbox.Git.Run("config", "remote.origin.pushurl", "git@github.com:other/repo.git");
+                await vm.Reload();
+                Assert.False(pr.IsVisible);
+                await Push(true);
+                await vm.SignOut(default);
+                Assert.False(pr.IsVisible);
+                await vm.SignIn(new Account("private-token", "test"), false, default);
+                await sandbox.Git.Run("config", "remote.origin.pushurl", Path.Combine(sandbox.Folder, "pr.git"));
+                await Push(false);
+            }
+            finally { view.Close(); }
+            return true;
+        }, CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(25));
     }
 
     [Theory]
@@ -347,8 +511,9 @@ public sealed partial class WindowTests
         await sandbox.Git.Run("commit", "--allow-empty", "-m", "base");
         await sandbox.Git.Run("switch", "-c", "(detached)");
         if (detached) await sandbox.Git.Run("switch", "--detach");
-        await sandbox.Repo.AddOrigin(PublishUrl);
-        var mock = new GitHubTests.Mock("""[{"number":42}]""");
+        await sandbox.Repo.AddOrigin("https://github.com/other/source.git");
+        await LocalGitHubPush(sandbox);
+        var mock = new GitHubTests.Mock("""{"default_branch":"main"}""", """[{"number":42}]""");
         using var http = new HttpClient(mock);
         await Session.Value.Dispatch(async () =>
         {
@@ -361,7 +526,14 @@ public sealed partial class WindowTests
                 await vm.Start(sandbox.Root);
                 await vm.SignIn(new Account("private-token", "test"), false, default);
                 Assert.Equal(detached, vm.State.IsDetached);
-                OpenGitHub(view, "PullRequestAction");
+                Assert.False(vm.CanOpenPullRequest);
+                if (!detached)
+                {
+                    Press(view, "PushButton");
+                    await Idle(vm);
+                }
+                Assert.Equal(!detached, vm.CanOpenPullRequest);
+                Press(view, "PullRequestAction");
                 await Until(() => !vm.Busy);
                 if (detached)
                 {
@@ -373,7 +545,9 @@ public sealed partial class WindowTests
                 else
                 {
                     Assert.False(vm.Failed, vm.Message);
-                    Assert.Contains("test%3A%28detached%29", Assert.Single(mock.Paths));
+                    Assert.Equal(2, mock.Paths.Count);
+                    Assert.Equal("/repos/test/repo", mock.Paths[0]);
+                    Assert.Contains("test%3A%28detached%29", mock.Paths[1]);
                     Assert.Equal("https://github.com/test/repo/pull/42", Assert.Single(urls));
                 }
                 return true;
@@ -455,7 +629,7 @@ public sealed partial class WindowTests
         await sandbox.Git.Run("config", "protocol.https.allow", "never");
         var mock = new GitHubTests.Mock(GitHubTests.Device, """{"access_token":"private-token"}""",
             """{"login":"test"}""", System.Text.Json.JsonSerializer.Serialize(new { clone_url = url, @private = hidden }),
-            """[{"number":42}]""", "[]", """{"default_branch":"release"}""");
+            """{"default_branch":"release"}""", """[{"number":42}]""", "[]", """{"default_branch":"release"}""");
         using var http = new HttpClient(mock);
         await Session.Value.Dispatch(async () =>
         {
@@ -508,10 +682,16 @@ public sealed partial class WindowTests
                 Assert.Equal("origin/main", vm.State.Upstream);
                 Assert.Equal(vm.State.Head, (await origin.Run("rev-parse", "refs/heads/main")).Trim());
                 await Idle(vm);
-                OpenGitHub(view, "PullRequestAction");
+                Assert.False(vm.CanOpenPullRequest);
+                await LocalGitHubPush(sandbox);
+                await sandbox.Git.Run("config", "protocol.ssh.allow", "always");
+                Press(view, "PushButton");
+                await Idle(vm);
+                Assert.True(vm.CanOpenPullRequest);
+                Press(view, "PullRequestAction");
                 await Idle(vm);
                 Assert.Equal("https://github.com/test/repo/pull/42", urls.Last());
-                OpenGitHub(view, "PullRequestAction");
+                Press(view, "PullRequestAction");
                 await Idle(vm);
                 Assert.Equal("https://github.com/test/repo/compare/release...main?quick_pull=1", urls.Last());
             }

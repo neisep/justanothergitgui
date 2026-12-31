@@ -45,7 +45,7 @@ public sealed class GitHub
     private static bool ValidName(string name) =>
         Regex.IsMatch(name, @"\A[A-Za-z0-9_-]+/(?!\.{1,2}\z)[A-Za-z0-9_.-]+\z");
 
-    private static string? RepositoryName(string origin)
+    internal static string? RepositoryName(string origin)
     {
         var match = Regex.Match(origin,
             @"\A(?:https?://github\.com/|git@github\.com:|ssh://git@github\.com/)([^/]+/[^/]+?)(?:\.git)?/?\z",
@@ -150,8 +150,8 @@ public sealed class GitHub
             var batch = await Request($"https://api.github.com/user/repos?sort=updated&per_page=100&page={page}", ct, account: user);
             foreach (var item in batch.EnumerateArray())
             {
-                var name = item.GetProperty("full_name").GetString();
-                if (name == null || !ValidName(name)) throw new InvalidDataException("Invalid GitHub repository name.");
+                if (!item.TryGetProperty("full_name", out var field) || field.GetString() is not { } name || !ValidName(name))
+                    throw new InvalidDataException("Invalid GitHub repository name.");
                 names.Add(name);
             }
             if (batch.GetArrayLength() < 100) return [.. names];
@@ -176,6 +176,14 @@ public sealed class GitHub
         return url;
     }
 
+    internal async Task<string> DefaultBranch(Account? user, string repository, CancellationToken ct)
+    {
+        var info = await Request($"https://api.github.com/repos/{repository}", ct, account: user);
+        if (!info.TryGetProperty("default_branch", out var value) || string.IsNullOrWhiteSpace(value.GetString()))
+            throw new InvalidDataException("Missing default branch on GitHub.");
+        return value.GetString()!;
+    }
+
     public async Task<string> PullRequest(Account? user, string origin, string branch, CancellationToken ct)
     {
         var repo = RepositoryName(origin);
@@ -184,9 +192,8 @@ public sealed class GitHub
         var head = Uri.EscapeDataString(repo.Split('/')[0] + ":" + branch);
         var list = await Request($"{api}/pulls?state=open&head={head}", ct, account: user);
         if (list.GetArrayLength() > 0) return $"https://github.com/{repo}/pull/{list[0].GetProperty("number").GetInt32()}";
-        var info = await Request(api, ct, account: user);
-        var target = info.GetProperty("default_branch").GetString();
-        if (string.IsNullOrWhiteSpace(target)) throw new InvalidDataException("Missing default branch on GitHub.");
+        var target = await DefaultBranch(user, repo, ct);
+        if (target == branch) throw new InvalidOperationException("This is already the default branch on GitHub.");
         return $"https://github.com/{repo}/compare/{Uri.EscapeDataString(target)}...{Uri.EscapeDataString(branch)}?quick_pull=1";
     }
 }

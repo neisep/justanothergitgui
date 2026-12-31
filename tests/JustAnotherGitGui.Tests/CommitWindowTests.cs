@@ -172,8 +172,9 @@ public sealed partial class WindowTests
                 await vm.Start(sandbox.Root);
                 vm.Summary = "next commit";
                 vm.Body = "draft details";
-                var more = view.FindControl<Button>("MoreButton")!;
-                more.Flyout!.ShowAt(more);
+                var last = view.FindControl<Button>("LastCommitButton")!;
+                Assert.True(last.IsEffectivelyVisible);
+                last.Flyout!.ShowAt(last);
                 Press(view, "MoveAction");
                 await Answer(view, "Move commit to new branch", "Cancel");
                 await Idle(vm);
@@ -198,12 +199,24 @@ public sealed partial class WindowTests
                     view.MouseUp(point, MouseButton.Right);
                     var menu = Assert.IsType<ContextMenu>(row.ContextMenu);
                     Assert.True(menu.IsOpen);
-                    return Assert.IsType<MenuItem>(Assert.Single(menu.Items));
+                    Assert.Equal(2, menu.Items.Count);
+                    var undo = Assert.IsType<MenuItem>(menu.Items[1]);
+                    Assert.Equal("Undo last commit…", undo.Header);
+                    Assert.Equal(hash == head, undo.IsEnabled);
+                    return Assert.IsType<MenuItem>(menu.Items[0]);
                 }
 
                 var older = RightClick(parent);
                 Assert.False(older.IsEnabled);
                 ((ContextMenu)older.Parent!).Close();
+                var actions = (ContextMenu)RightClick(head).Parent!;
+                var undoItem = Assert.IsType<MenuItem>(actions.Items[1]);
+                undoItem.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+                await Answer(view, "Undo last commit", "Cancel");
+                await Idle(vm);
+                Assert.Equal(head, vm.State.Head);
+                actions.Close();
+                if (graph) await Until(() => vm.Graph.Commits.Count == 2);
                 var move = RightClick(head);
                 Assert.True(move.IsEffectivelyEnabled);
                 Assert.Equal("Move commit to new branch…", move.Header);

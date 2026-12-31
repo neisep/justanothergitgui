@@ -132,13 +132,14 @@ public sealed partial class Repository
     {
         if (head == "(initial)") return [];
         var raw = await git.Run("log", "-z", "--no-show-signature", "--no-notes",
-            $"--skip={skip}", $"--max-count={count}", "--format=%H%x00%s%x00%an%x00%ar%x00%b", head, "--");
+            $"--skip={skip}", $"--max-count={count}", "--format=%H%x00%s%x00%an%x00%ar%x00%b%x00%P", head, "--");
         if (raw.Length == 0) return [];
         var fields = raw.Split('\0');
-        if (fields.Length % 5 != 1 || fields[^1].Length > 0) throw new FormatException("Unexpected Git log format.");
+        if (fields.Length % 6 != 1 || fields[^1].Length > 0) throw new FormatException("Unexpected Git log format.");
         var result = new List<CommitInfo>();
-        for (int i = 0; i < fields.Length - 1; i += 5)
-            result.Add(new(fields[i], fields[i + 1], fields[i + 2], fields[i + 3], fields[i + 4]));
+        for (int i = 0; i < fields.Length - 1; i += 6)
+            result.Add(new(fields[i], fields[i + 1], fields[i + 2], fields[i + 3], fields[i + 4])
+                { HasSingleParent = fields[i + 5].Length > 0 && !fields[i + 5].Contains(' ') });
         return result.ToArray();
     }
 
@@ -172,7 +173,7 @@ public sealed partial class Repository
         if (expectedBranch != null && branch != expectedBranch)
             throw new InvalidOperationException("The active branch changed. Review it before pushing.");
         if (!await HasOrigin())
-            throw new InvalidOperationException("Add origin from More actions before pushing.");
+            throw new InvalidOperationException("Use Add origin in the toolbar before pushing.");
 
         // A single-branch clone has an explicit fetch list. Extend only that
         // standard layout, leaving custom mappings and exclusions untouched.

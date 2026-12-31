@@ -10,7 +10,7 @@ Open [the interactive reference](index.html) locally in a browser. It opens dire
 - Keep the left pane for filtering, Changes and Staged. The file list scrolls above a pinned summary, optional description, staged count and branch-specific commit button.
 - Give the right pane to the diff. Start in Split, align old and new lines, highlight syntax and changes, and offer Unified and focus modes.
 - Put Recent commits below the diff. Collapse it to its heading or use All history to fill the right pane. Keep the file selection and draft available when returning.
-- Omit the vertical icon rail and separate right-hand commit column. Keep worktrees and agent details in [dialogs under More actions](../../README.md#worktrees-and-review). The comparison bar and Local demo label belong only to the prototype.
+- Omit the vertical icon rail and separate right-hand commit column. Keep worktrees and agent details in [dialogs under Repositories](../guide.md#worktrees-and-review). The comparison bar and Local demo label belong only to the prototype.
 
 ## Run the Git client
 
@@ -38,7 +38,7 @@ Choose **GitHub → Sign out** to end the session and remove its remembered cred
 
 ## Committed on the wrong branch?
 
-Right-click the latest commit on your current branch in **Recent commits** or **All history** and choose **Move commit to new branch…**. You can also use **More actions → Move last commit…**. Check the two commit IDs in the [move dialog](move-commit.png), enter the new branch name and choose **Move commit**.
+Right-click the latest commit on your current branch in **Recent commits** or **All history** and choose **Move commit to new branch…**. You can also use **Last commit → Move last commit…** beside the history heading. Check the two commit IDs in the [move dialog](move-commit.png), enter the new branch name and choose **Move commit**.
 
 For example, if `master` has A → B → C, moving C to `feature/picker` leaves `master` at B and switches to `feature/picker` at C. The commit keeps its original ID, message and author. Staged, unstaged and untracked files stay with you. **Undo last commit…** is still available when you want the changes back in the index.
 

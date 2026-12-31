@@ -84,6 +84,8 @@ public sealed class FileTree
     private Change[] files = [];
     private Folder? root;
     private bool tree = true;
+    public bool HasFolders => root != null;
+    public bool HasCollapsedFolders { get; private set; }
     public IFileRow[] Rows { get; private set; } = [];
 
     public void Update(Change[] visible, bool showTree, string? query = null)
@@ -142,6 +144,7 @@ public sealed class FileTree
 
     private void Render()
     {
+        HasCollapsedFolders = false;
         if (root == null)
         {
             Rows = files;
@@ -165,6 +168,7 @@ public sealed class FileTree
                 var name = folder.Path[(parent.Path.Length == 0 ? 0 : parent.Path.Length + 1)..];
                 rows.Add(new FolderRow(child, folder, name, depth, expanded));
                 if (expanded) Append(folder, depth + 1);
+                else HasCollapsedFolders = true;
             }
             foreach (var file in parent.Files) rows.Add(depth == 0 ? file : new IndentedFile(file, depth));
         }

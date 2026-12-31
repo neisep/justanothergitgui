@@ -29,7 +29,7 @@ public partial class MainWindow
 
     private Task<string?> Auth(Repository repo, bool push = false) => GitHub.GitToken(repo, VM.GitHubAccount, push);
     private async void Fetch(object? sender, RoutedEventArgs e) => await VM.Use("Fetch", async repo => await repo.Fetch(await Auth(repo)));
-    private async void Push(object? sender, RoutedEventArgs e) => await VM.Use("Push", async repo => await repo.Push(await Auth(repo, push: true), VM.Branch));
+    private async void Push(object? sender, RoutedEventArgs e) => await VM.Use("Push", repo => VM.Push(repo, github));
     private async void Pull(object? sender, RoutedEventArgs e) => await VM.Use("Pull", async repo =>
     {
         var displayed = VM.State;

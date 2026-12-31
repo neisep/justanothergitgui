@@ -100,6 +100,55 @@ public sealed partial class MainViewModel(Storage storage, IAccountStore? accoun
         else Graph.Close();
     }
 
+    private bool hasOrigin;
+    private (string Branch, string Head, string Repository)? pushed;
+    private bool LocalTip => HasRepo && !State.IsDetached && State.Head is not ("" or "(initial)");
+    public bool HasOrigin => HasRepo && State.Head != "" && hasOrigin;
+    public bool CanAddOrigin => HasRepo && State.Head != "" && !hasOrigin;
+    public bool CanOpenPullRequest => GitHubAccount != null && LocalTip && pushed != null;
+
+    internal async Task Push(Repository repo, GitHub github)
+    {
+        ClearPush();
+        var state = State;
+        var urls = GitHubAccount != null && await repo.HasOrigin() ? await repo.PushUrls() : [];
+        var token = urls.Any(GitHub.IsHttps) ? GitHubAccount?.Token : null;
+        await repo.Push(token, state.Branch);
+        if (urls is not [var url] || GitHub.RepositoryName(url) is not { } name || GitHubAccount == null) return;
+
+        // The push already succeeded. An unavailable GitHub API should only hide the PR shortcut.
+        using var check = CancellationTokenSource.CreateLinkedTokenSource(operation?.Token ?? default);
+        check.CancelAfter(TimeSpan.FromSeconds(5));
+        try
+        {
+            if (await github.DefaultBranch(GitHubAccount, name, check.Token) != state.Branch)
+                pushed = (state.Branch, state.Head, name);
+        }
+        catch (Exception error) when (error is HttpRequestException or InvalidOperationException or
+                                      InvalidDataException or OperationCanceledException)
+        {
+            Report($"Push completed. Could not check the GitHub default branch. {error.Message}");
+        }
+    }
+
+    private void ClearPush()
+    {
+        pushed = null;
+        OnPropertyChanged(nameof(CanOpenPullRequest));
+    }
+
+    internal async Task<string?> PullRequestTarget(Repository repo)
+    {
+        if (pushed is not { } target || await repo.PushUrls() is not [var url] ||
+            !string.Equals(GitHub.RepositoryName(url), target.Repository, StringComparison.OrdinalIgnoreCase))
+            return null;
+        return url;
+    }
+
+    public bool CanCreateTag => LocalTip && Branch is "main" or "master";
+    public bool CanReset => LocalTip && hasOrigin;
+    public bool CanEditTip => LocalTip && !State.MergeInProgress && !hasConflicts && History.FirstOrDefault()?.Hash == State.Head;
+    public bool CanMoveTip => CanEditTip && History[0].HasSingleParent;
     public bool NoHistory => History.Count == 0;
     public bool HasPreviewNotice => PreviewNotice.Length != 0;
     public string StageLabel => string.IsNullOrEmpty(Filter) ? "Stage all" : "Stage filtered";
@@ -119,6 +168,8 @@ public sealed partial class MainViewModel(Storage storage, IAccountStore? accoun
         HasMore = page.Length > PageSize;
         foreach (var item in page.Take(PageSize)) History.Add(item);
         OnPropertyChanged(nameof(NoHistory));
+        OnPropertyChanged(nameof(CanEditTip));
+        OnPropertyChanged(nameof(CanMoveTip));
     }
 
     public bool Conventional => Settings.Conventional;
@@ -220,7 +271,8 @@ public sealed partial class MainViewModel(Storage storage, IAccountStore? accoun
             hasConflicts = state.Changes.Any(c => c.IsConflict);
             UpdateVisibleFiles();
         }
-        foreach (var name in new[] { nameof(State), nameof(Status), nameof(StagedCount),
+        foreach (var name in new[] { nameof(HasOrigin), nameof(CanAddOrigin), nameof(CanOpenPullRequest), nameof(CanCreateTag),
+                     nameof(CanReset), nameof(CanMoveTip), nameof(CanEditTip), nameof(State), nameof(Status), nameof(StagedCount),
                      nameof(Tracking), nameof(EmptyMessage), nameof(Branch), nameof(Prefixes), nameof(Conventional) })
             OnPropertyChanged(name);
         UpdateCommit();
@@ -365,7 +417,12 @@ public sealed partial class MainViewModel(Storage storage, IAccountStore? accoun
         if (current == null) return;
         var repo = await current.CheckedRepository(token);
         var state = await repo.Status(State);
+        var origin = await repo.HasOrigin();
+        var clearPush = pushed is { } target && (!origin || state.IsDetached ||
+            target.Branch != state.Branch || target.Head != state.Head || await PullRequestTarget(repo) == null);
         if (current != Active) return;
+        hasOrigin = origin;
+        if (clearPush) ClearPush();
         var selected = current.Selected;
         SetState(state);
         var visible = Pending.Concat(Staged);
@@ -397,6 +454,7 @@ public sealed partial class MainViewModel(Storage storage, IAccountStore? accoun
 
     public void Select(Tab? tab)
     {
+        ClearPush();
         History.Clear();
         OnPropertyChanged(nameof(NoHistory));
         HasMore = false;
@@ -533,6 +591,7 @@ public sealed partial class MainViewModel(Storage storage, IAccountStore? accoun
     {
         var saved = rememberGitHub;
         GitHubAccount = null;
+        ClearPush();
         rememberGitHub = false;
         if (!saved) return;
         try { await accountStore.Delete(ct); }

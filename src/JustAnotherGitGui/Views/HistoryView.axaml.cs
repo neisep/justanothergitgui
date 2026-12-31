@@ -12,6 +12,7 @@ public partial class HistoryView : UserControl
     public HistoryView()
     {
         InitializeComponent();
+        FileList.ConnectFolderToggle(FolderToggle, FileRows);
         DataContextChanged += (_, _) =>
         {
             if (model != null) model.PropertyChanged -= ModelChanged;
@@ -44,8 +45,6 @@ public partial class HistoryView : UserControl
 
     public void ResetFolders() => FileRows.ResetTree();
     private void UpdateFiles() => FileRows.Update(model?.Files ?? [], model?.TreeView == true, model?.SelectedFile);
-    private void ExpandFiles(object? sender, Avalonia.Interactivity.RoutedEventArgs e) => FileRows.ExpandAll(true);
-    private void CollapseFiles(object? sender, Avalonia.Interactivity.RoutedEventArgs e) => FileRows.ExpandAll(false);
 }
 
 public sealed class CommitGraph : Control

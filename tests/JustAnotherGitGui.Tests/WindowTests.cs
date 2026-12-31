@@ -22,6 +22,52 @@ public sealed partial class WindowTests
         .ConfigureFonts(fonts => fonts.AddFontCollection(new Icons()));
 
     [Fact]
+    public async Task MenuActionsFollowTheActiveBranchAndOrigin()
+    {
+        using var sandbox = new Sandbox();
+        await sandbox.Init();
+        await Session.Value.Dispatch(async () =>
+        {
+            var vm = new MainViewModel(sandbox.Storage);
+            var view = new MainWindow { DataContext = vm };
+            view.Show();
+            try
+            {
+                await vm.Start(sandbox.Root);
+                bool Visible(string name) => view.FindControl<Button>(name)!.IsVisible;
+                var more = view.FindControl<Button>("MoreButton")!;
+                more.Flyout!.ShowAt(more);
+                var actions = view.FindControl<StackPanel>("MoreActions")!;
+                Assert.Equal(3, actions.Children.OfType<Button>().Count(b => b.IsVisible));
+                Assert.False(Visible("LastCommitButton"));
+                more.Flyout.Hide();
+
+                await sandbox.Git.Run("commit", "--allow-empty", "-m", "base");
+                await vm.Reload();
+                Assert.True(vm.CanCreateTag);
+                Assert.True(vm.CanAddOrigin);
+                Assert.True(Visible("LastCommitButton"));
+                Assert.False(vm.CanMoveTip);
+                await sandbox.Repo.AddOrigin("git@github.com:example/repo.git");
+                await sandbox.Git.Run("switch", "-c", "feature");
+                await vm.Reload();
+                Assert.False(vm.CanCreateTag);
+                Assert.False(vm.CanAddOrigin);
+                Assert.True(vm.CanReset);
+                Assert.False(vm.CanOpenPullRequest);
+
+                await sandbox.Git.Run("switch", "--detach");
+                await vm.Reload();
+                Assert.False(Visible("LastCommitButton"));
+                Assert.False(vm.CanOpenPullRequest);
+                Assert.False(vm.CanReset);
+            }
+            finally { view.Close(); }
+            return true;
+        }, CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(25));
+    }
+
+    [Fact]
     public async Task Workspace()
     {
         using var sandbox = new Sandbox();
@@ -87,6 +133,7 @@ public sealed partial class WindowTests
         using var sandbox = new Sandbox();
         await sandbox.Init();
         await sandbox.Git.Run("commit", "--allow-empty", "-m", "Unpublished");
+        await sandbox.Repo.AddOrigin(Path.Combine(sandbox.Folder, "remote.git"));
         await sandbox.Git.Run("switch", "-c", "feature/keep-long-branch-names-out-of-the-toolbar-actions");
         sandbox.Write("file.txt", "ready");
         await sandbox.Repo.Stage();
@@ -562,17 +609,25 @@ public sealed partial class WindowTests
 
             await vm.Use("Switch", repo => repo.Switch("topic", true));
             more.Flyout.ShowAt(more);
-            Click("TagAction");
-            Assert.False(apply.IsVisible);
-            Assert.Contains("main or master", view.FindControl<TextBlock>("ActionHint")!.Text);
-            Click("ActionBack");
-            Assert.True(more.Flyout.IsOpen);
+            Assert.False(view.FindControl<Button>("TagAction")!.IsVisible);
+            more.Flyout.Hide();
+            void CheckRemoteActions(bool connected)
+            {
+                Assert.Equal(!connected, view.FindControl<Button>("OriginAction")!.IsEffectivelyVisible);
+                foreach (var name in new[] { "FetchButton", "PullButton", "PushButton" })
+                    Assert.Equal(connected, view.FindControl<Button>(name)!.IsEffectivelyVisible);
+            }
+            CheckRemoteActions(false);
             Click("OriginAction");
-            input.Text = Path.Combine(sandbox.Folder, "remote.git");
-            await Task.Delay(50);
+            await Until(() => view.OwnedWindows.Count > 0);
             Assert.False(await sandbox.Repo.HasOrigin());
-            Click("ApplyAction");
+            await Answer(view, "Add origin", "Continue", dialog =>
+                dialog.GetLogicalDescendants().OfType<TextBox>().Single().Text = Path.Combine(sandbox.Folder, "remote.git"));
             await Idle(vm);
+            CheckRemoteActions(true);
+            Assert.False(vm.CanAddOrigin);
+            Assert.True(vm.CanReset);
+            Assert.False(vm.CanOpenPullRequest);
             Assert.Equal(Path.Combine(sandbox.Folder, "remote.git"), await sandbox.Repo.Origin());
             view.Close();
             return true;

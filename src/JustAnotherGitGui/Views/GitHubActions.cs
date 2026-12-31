@@ -16,9 +16,12 @@ public partial class MainWindow
     {
         var state = VM.State;
         if (state.IsDetached) throw new InvalidOperationException("Switch to a local branch to open a pull request.");
+        if (!VM.CanOpenPullRequest) throw new InvalidOperationException("Sign in and push this branch to GitHub first.");
         var repo = await VM.Active!.CheckedRepository(ct);
         await repo.CheckHead(state);
-        openUrl(await github.PullRequest(VM.GitHubAccount, await repo.Origin(), state.Branch, ct));
+        var url = await VM.PullRequestTarget(repo) ??
+            throw new InvalidOperationException("Push destination changed. Push this branch to GitHub again.");
+        openUrl(await github.PullRequest(VM.GitHubAccount, url, state.Branch, ct));
     });
 
     private async Task<Account> DeviceSignIn(CancellationToken ct)
