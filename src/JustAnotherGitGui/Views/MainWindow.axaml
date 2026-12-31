@@ -1,0 +1,610 @@
+<Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:JustAnotherGitGui.ViewModels" xmlns:m="using:JustAnotherGitGui.Models"
+        xmlns:views="using:JustAnotherGitGui.Views" xmlns:nf="using:neisep.NerdFonts" x:Class="JustAnotherGitGui.Views.MainWindow"
+        x:DataType="vm:MainViewModel" Title="Just Another Git GUI"
+        Width="1440" Height="900" MinWidth="960" MinHeight="620" WindowStartupLocation="CenterScreen"
+        RequestedThemeVariant="Dark" FontSize="13" FontFamily="Ubuntu Sans,Segoe UI,Noto Sans,sans-serif"
+        Background="#151921" Foreground="#E0E5EE">
+  <Window.Styles>
+    <StyleInclude Source="avares://JustAnotherGitGui/Styles/DarkWorkspace.axaml"/>
+    <!-- The welcome screen already shows errors below its actions. -->
+    <Style Selector="TextBlock.onStart.error"><Setter Property="IsVisible" Value="False"/></Style>
+    <Style Selector="FlyoutPresenter.workspaceMenu">
+      <Setter Property="Background" Value="#1B202B"/>
+      <Setter Property="Foreground" Value="#E0E5EE"/>
+      <Setter Property="BorderBrush" Value="#394354"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="CornerRadius" Value="8"/>
+      <Setter Property="Padding" Value="0"/>
+    </Style>
+    <Style Selector="Button.menuRow">
+      <Setter Property="HorizontalAlignment" Value="Stretch"/>
+      <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+      <Setter Property="Height" Value="35"/>
+    </Style>
+    <Style Selector="Button.menuRow.current">
+      <Setter Property="Background" Value="#233C5C"/>
+      <Setter Property="Foreground" Value="#90C2FF"/>
+    </Style>
+    <Style Selector="ListBox">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="Padding" Value="0"/>
+    </Style>
+    <Style Selector="ListBoxItem">
+      <Setter Property="Foreground" Value="#E0E5EE"/>
+      <Setter Property="Padding" Value="0"/>
+      <Setter Property="Margin" Value="0"/>
+      <Setter Property="MinHeight" Value="0"/>
+      <Setter Property="CornerRadius" Value="0"/>
+    </Style>
+    <Style Selector="Button.fileMode">
+      <Setter Property="Width" Value="28"/>
+      <Setter Property="Padding" Value="4,6"/>
+    </Style>
+    <Style Selector="Button.fileMode.active">
+      <Setter Property="Foreground" Value="#90C2FF"/>
+      <Setter Property="Background" Value="#233C5C"/>
+    </Style>
+    <Style Selector="Button.logEntry">
+      <Setter Property="HorizontalAlignment" Value="Stretch"/>
+      <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+      <Setter Property="Padding" Value="0"/>
+    </Style>
+  </Window.Styles>
+  <Grid RowDefinitions="Auto,*,31">
+    <Border x:Name="MainToolbar" Height="51" IsVisible="{Binding !#MergeHost.IsVisible}"
+            BorderBrush="#303744" BorderThickness="0,0,0,1" Background="#202633" Padding="14,0">
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" IsHitTestVisible="{Binding !Busy}">
+        <Grid ColumnDefinitions="Auto,Auto,Auto,*" ColumnSpacing="6">
+          <TextBlock Classes="icon" Text="{x:Static nf:Dev.Git}" Foreground="#F35A38" FontSize="24" Margin="0,0,10,0"
+                     IsVisible="{Binding HasRepo}"/>
+          <Button Grid.Column="1" x:Name="Repositories" ToolTip.Tip="{Binding Root}">
+            <Button.Flyout>
+              <Flyout Placement="BottomEdgeAlignedLeft" VerticalOffset="6" FlyoutPresenterClasses="workspaceMenu"
+                      Opened="RepositoriesOpened">
+                <StackPanel Width="368" Margin="8" Spacing="6" KeyDown="RepositoryKeyDown">
+                  <TextBlock Classes="title" Text="Repositories" Margin="10,6,10,4"/>
+                  <TextBox x:Name="RepoSearch" PlaceholderText="Filter by name or path…" Margin="4"
+                           IsVisible="{Binding HasRepo}" TextChanged="FilterRepositories">
+                    <TextBox.InnerLeftContent>
+                      <TextBlock Classes="icon" Text="{x:Static nf:Oct.Search}" Foreground="#9BA9BE" Margin="10,0,0,0"/>
+                    </TextBox.InnerLeftContent>
+                  </TextBox>
+                  <TextBlock x:Name="NoRepositories" Classes="subtle" Margin="10,5" Text="No matching repositories"/>
+                  <ScrollViewer x:Name="RepoScroll" MaxHeight="270" HorizontalScrollBarVisibility="Disabled">
+                    <ItemsControl x:Name="RepoRows">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="views:RepositoryOption">
+                          <Button Classes="menuRow" Classes.current="{Binding Current}" Height="54" Click="ChooseRepo"
+                                  ToolTip.Tip="{Binding Tab.Path}">
+                            <Grid ColumnDefinitions="18,*,Auto" ColumnSpacing="10">
+                              <TextBlock Classes="icon" Text="{x:Static nf:Oct.Repo}"/>
+                              <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                                <TextBlock Classes="title" Text="{Binding Tab.Name}"/>
+                                <TextBlock Classes="subtle" Text="{Binding Tab.Path}" TextTrimming="CharacterEllipsis"/>
+                              </StackPanel>
+                              <TextBlock Grid.Column="2" Classes="icon" Text="{x:Static nf:Oct.Check}" IsVisible="{Binding Current}"/>
+                            </Grid>
+                          </Button>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </ScrollViewer>
+                  <StackPanel x:Name="RepoActions">
+                    <Border Background="#303744" Height="1" Margin="4,5"/>
+                    <Button Classes="menuRow" Click="OpenFolder">
+                      <StackPanel Orientation="Horizontal" Spacing="10">
+                        <TextBlock Classes="icon" Width="18" Foreground="#79B2FF" Text="{x:Static nf:Oct.FileDirectoryOpenFill}"/>
+                        <TextBlock Text="Open repository…"/>
+                      </StackPanel>
+                    </Button>
+                    <Button Classes="menuRow" Click="Clone">
+                      <StackPanel Orientation="Horizontal" Spacing="10">
+                        <TextBlock Classes="icon" Width="18" Foreground="#9BA9BE" Text="{x:Static nf:Oct.RepoClone}"/>
+                        <TextBlock Text="Clone…"/>
+                      </StackPanel>
+                    </Button>
+                    <Button Classes="menuRow" Click="CloseTab" IsVisible="{Binding HasRepo}">
+                      <StackPanel Orientation="Horizontal" Spacing="10">
+                        <TextBlock Classes="icon" Width="18" Foreground="#9BA9BE" Text="{x:Static nf:Oct.X}"/>
+                        <TextBlock Text="Close current repository"/>
+                      </StackPanel>
+                    </Button>
+                    <Border IsVisible="{Binding HasRepo}" Background="#303744" Height="1" Margin="4,5"/>
+                    <Button Classes="menuRow" x:Name="WorktreesAction" Click="Worktrees" IsVisible="{Binding HasRepo}">
+                      <StackPanel Orientation="Horizontal" Spacing="10">
+                        <TextBlock Classes="icon" Width="18" Foreground="#9BA9BE" Text="{x:Static nf:Oct.GitBranch}"/>
+                        <TextBlock Text="Worktrees &amp; agents…"/>
+                      </StackPanel>
+                    </Button>
+                  </StackPanel>
+                </StackPanel>
+              </Flyout>
+            </Button.Flyout>
+            <StackPanel Orientation="Horizontal" Spacing="9">
+              <TextBlock Classes="icon" Text="{x:Static nf:Oct.Repo}"/>
+              <TextBlock Text="{Binding RepositoryName}" MaxWidth="200" TextTrimming="CharacterEllipsis"/>
+              <TextBlock Classes="icon" FontSize="12" Text="{x:Static nf:Oct.ChevronDown}"/>
+            </StackPanel>
+          </Button>
+          <Border Grid.Column="2" Width="1" Height="24" Background="#303744" Margin="4,0" IsVisible="{Binding HasRepo}"/>
+          <Button Grid.Column="3" HorizontalAlignment="Left" x:Name="BranchButton" IsVisible="{Binding HasRepo}">
+            <Button.Flyout>
+              <Flyout Placement="BottomEdgeAlignedLeft" VerticalOffset="6" FlyoutPresenterClasses="workspaceMenu"
+                      Opened="BranchesOpened" Closed="BranchesClosed">
+                <StackPanel Width="338" Spacing="6" Margin="8" KeyDown="BranchKeyDown">
+                  <DockPanel Margin="4,2,4,0">
+                    <Button DockPanel.Dock="Left" x:Name="BranchBack" IsVisible="False" Click="BackToBranches"
+                            ToolTip.Tip="Back to branches"><TextBlock Classes="icon" Text="{x:Static nf:Oct.ArrowLeft}"/></Button>
+                    <TextBlock Classes="title" Text="Switch branch" x:Name="BranchTitle" Margin="6,4"/>
+                  </DockPanel>
+                  <TextBox x:Name="BranchSearch" PlaceholderText="Filter branches…" TextChanged="FilterBranches" Margin="4">
+                    <TextBox.InnerLeftContent>
+                      <TextBlock Classes="icon" Text="{x:Static nf:Oct.Search}" Foreground="#9BA9BE" Margin="10,0,0,0"/>
+                    </TextBox.InnerLeftContent>
+                  </TextBox>
+                  <TextBlock x:Name="BranchMessage" Classes="subtle" Margin="10,5" TextWrapping="Wrap"/>
+                  <ScrollViewer x:Name="BranchScroll" MaxHeight="245" HorizontalScrollBarVisibility="Disabled">
+                    <ItemsControl x:Name="BranchRows">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="views:BranchOption">
+                          <Button Classes="menuRow" Classes.current="{Binding Current}" Click="ChooseBranch"
+                                  ToolTip.Tip="{Binding Name}">
+                            <Grid ColumnDefinitions="18,*,Auto" ColumnSpacing="9">
+                              <TextBlock Classes="icon" Text="{x:Static nf:Oct.GitBranch}"/>
+                              <TextBlock Grid.Column="1" Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                              <TextBlock Grid.Column="2" Classes="icon" Text="{x:Static nf:Oct.Check}" IsVisible="{Binding Current}"/>
+                            </Grid>
+                          </Button>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </ScrollViewer>
+                  <StackPanel x:Name="BranchActions">
+                    <Border Background="#303744" Height="1" Margin="3,0,3,5"/>
+                    <Button Classes="menuRow" x:Name="CreateBranchAction" Click="NewBranch">
+                      <StackPanel Orientation="Horizontal" Spacing="11">
+                        <TextBlock Classes="icon" Foreground="#79B2FF" Text="{x:Static nf:Oct.Plus}"/>
+                        <TextBlock Text="Create branch…"/>
+                      </StackPanel>
+                    </Button>
+                    <Button Classes="menuRow" x:Name="CleanupAction" Click="StaleBranches">
+                      <StackPanel Orientation="Horizontal" Spacing="11">
+                        <TextBlock Classes="icon" Foreground="#9BA9BE" Text="{x:Static nf:Oct.Trash}"/>
+                        <TextBlock Text="Clean stale branches…"/>
+                      </StackPanel>
+                    </Button>
+                  </StackPanel>
+                  <Button x:Name="ConfirmBranch" Classes="commit" Click="ApplyBranch" IsVisible="False"/>
+                </StackPanel>
+              </Flyout>
+            </Button.Flyout>
+            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="9">
+              <TextBlock Classes="icon" Text="{x:Static nf:Oct.GitBranch}"/>
+              <TextBlock Grid.Column="1" Text="{Binding Branch}" MaxWidth="210" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Branch}"/>
+              <TextBlock Grid.Column="2" Classes="icon" FontSize="12" Text="{x:Static nf:Oct.ChevronDown}"/>
+            </Grid>
+          </Button>
+        </Grid>
+        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+          <Button Command="{Binding ReloadCommand}" ToolTip.Tip="Refresh (F5)" IsVisible="{Binding HasRepo}">
+            <TextBlock Classes="icon" Text="{x:Static nf:Oct.Sync}"/>
+          </Button>
+          <Button x:Name="OriginAction" Click="AddOrigin" IsVisible="{Binding CanAddOrigin}">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <TextBlock Classes="icon" Text="{x:Static nf:Oct.Link}"/>
+              <TextBlock Text="Add origin…"/>
+            </StackPanel>
+          </Button>
+          <Button x:Name="FetchButton" Click="Fetch" Content="Fetch" IsVisible="{Binding HasOrigin}"/>
+          <Button x:Name="PullButton" Click="Pull" IsVisible="{Binding HasOrigin}">
+            <StackPanel Orientation="Horizontal" Spacing="8"><TextBlock Classes="icon" Text="{x:Static nf:Oct.Download}"/><TextBlock Text="Pull"/></StackPanel>
+          </Button>
+          <Button x:Name="PushButton" Click="Push" IsVisible="{Binding HasOrigin}">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <TextBlock Classes="icon" Text="{x:Static nf:Oct.Upload}"/>
+              <TextBlock Text="Push"/>
+              <Border x:Name="PushBadge" IsVisible="{Binding !!State.Outgoing}" Background="#315987"
+                      CornerRadius="9" MinWidth="18" Padding="5,1" VerticalAlignment="Center">
+                <TextBlock Text="{Binding State.Outgoing}" Foreground="White" FontSize="12"
+                           FontWeight="SemiBold" HorizontalAlignment="Center"/>
+              </Border>
+            </StackPanel>
+          </Button>
+          <Button x:Name="PullRequestAction" Click="PullRequest" IsVisible="{Binding CanOpenPullRequest}"
+                  ToolTip.Tip="Open pull request on GitHub" AutomationProperties.Name="Open pull request">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <TextBlock Classes="icon" Text="{x:Static nf:Oct.GitPullRequest}"/>
+              <TextBlock Text="Open pull request"/>
+            </StackPanel>
+          </Button>
+          <Button x:Name="MoreButton" Content="•••" ToolTip.Tip="More actions">
+            <Button.Flyout>
+              <Flyout Placement="BottomEdgeAlignedRight" VerticalOffset="6" FlyoutPresenterClasses="workspaceMenu"
+                      Closed="MoreClosed">
+                <Grid Margin="8" KeyDown="MoreKeyDown">
+                  <StackPanel Width="238" x:Name="MoreActions">
+                    <Button Classes="menuRow" x:Name="GitHubAction" Click="GitHubMenu">
+                      <StackPanel Orientation="Horizontal" Spacing="10">
+                        <TextBlock Classes="icon" Width="18" Foreground="#9BA9BE" Text="{x:Static nf:Oct.MarkGithub}"/>
+                        <TextBlock Text="GitHub…"/>
+                      </StackPanel>
+                    </Button>
+                    <Button Classes="menuRow" Click="TagRelease" IsVisible="{Binding CanCreateTag}" x:Name="TagAction">
+                      <StackPanel Orientation="Horizontal" Spacing="10">
+                        <TextBlock Classes="icon" Width="18" Foreground="#9BA9BE" Text="{x:Static nf:Oct.Tag}"/>
+                        <TextBlock Text="Create tag…"/>
+                      </StackPanel>
+                    </Button>
+                    <Border Background="#303744" Height="1" Margin="4,5"/>
+                    <Button Classes="menuRow" x:Name="SettingsAction" Click="Settings">
+                      <StackPanel Orientation="Horizontal" Spacing="10">
+                        <TextBlock Classes="icon" Width="18" Foreground="#9BA9BE" Text="{x:Static nf:Oct.Gear}"/>
+                        <TextBlock Text="Settings…"/>
+                      </StackPanel>
+                    </Button>
+                    <Button Classes="menuRow" x:Name="ActivityAction" Click="Activity">
+                      <StackPanel Orientation="Horizontal" Spacing="10">
+                        <TextBlock Classes="icon" Width="18" Foreground="#9BA9BE" Text="{x:Static nf:Oct.Log}"/>
+                        <TextBlock Text="Activity log"/>
+                      </StackPanel>
+                    </Button>
+                    <Border IsVisible="{Binding CanReset}" Background="#303744" Height="1" Margin="4,5"/>
+                    <Button Classes="menuRow" x:Name="ResetAction" Click="ResetRemote" IsVisible="{Binding CanReset}">
+                      <StackPanel Orientation="Horizontal" Spacing="10">
+                        <TextBlock Classes="icon" Width="18" Foreground="#F48D97" Text="{x:Static nf:Oct.Trash}"/>
+                        <TextBlock Text="Reset to origin…"/>
+                      </StackPanel>
+                    </Button>
+                  </StackPanel>
+                  <StackPanel Width="316" x:Name="ActionForm" IsVisible="False" Spacing="8" Margin="4">
+                    <DockPanel>
+                      <Button x:Name="ActionBack" DockPanel.Dock="Left" Click="BackToActions" ToolTip.Tip="Back to actions">
+                        <TextBlock Classes="icon" Text="{x:Static nf:Oct.ArrowLeft}"/>
+                      </Button>
+                      <TextBlock Classes="title" Text="Create tag" Margin="6,0"/>
+                    </DockPanel>
+                    <TextBlock Classes="subtle" x:Name="ActionHint" TextWrapping="Wrap" Margin="4,0,4,4"/>
+                    <TextBox x:Name="ActionInput" PlaceholderText="v1.2.3" TextChanged="ValidateAction"/>
+                    <TextBlock x:Name="VersionHint" Classes="subtle" IsVisible="False" Margin="4,0"
+                               Text="Enter a version such as v1.2.3 or v1.2.3-rc.1."/>
+                    <Button x:Name="UseSuggestion" Click="UseSuggestedVersion" IsVisible="False">
+                      <StackPanel Orientation="Horizontal" Spacing="6">
+                        <TextBlock Text="Use suggested version"/>
+                        <TextBlock x:Name="SuggestedVersion" MaxWidth="130" TextTrimming="CharacterEllipsis"/>
+                      </StackPanel>
+                    </Button>
+                    <Button x:Name="ApplyAction" Content="Create tag" Classes="commit" Click="RunAction"/>
+                  </StackPanel>
+                </Grid>
+              </Flyout>
+            </Button.Flyout>
+          </Button>
+        </StackPanel>
+      </Grid>
+    </Border>
+    <Grid Grid.Row="1" x:Name="Welcome" IsVisible="{Binding !HasRepo}" IsEnabled="{Binding !Busy}"
+          DragDrop.AllowDrop="True" Background="Transparent">
+      <Grid.Styles>
+        <Style Selector="Button">
+          <Setter Property="HorizontalAlignment" Value="Stretch"/>
+          <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+          <Setter Property="Padding" Value="22,20"/>
+          <Setter Property="CornerRadius" Value="10"/>
+          <Setter Property="Background" Value="#1D2430"/>
+          <Setter Property="BorderBrush" Value="#364050"/>
+          <Setter Property="BorderThickness" Value="1"/>
+        </Style>
+        <Style Selector="Button:pointerover /template/ ContentPresenter, Button:focus-visible /template/ ContentPresenter">
+          <Setter Property="Background" Value="#243447"/>
+          <Setter Property="BorderBrush" Value="#79B2FF"/>
+        </Style>
+        <Style Selector="TextBlock.title">
+          <Setter Property="FontSize" Value="17"/>
+          <Setter Property="Margin" Value="0,16,0,5"/>
+        </Style>
+        <Style Selector="TextBlock.subtle">
+          <Setter Property="FontSize" Value="14"/>
+          <Setter Property="Foreground" Value="#A5B4C9"/>
+        </Style>
+        <Style Selector="TextBlock.arrow">
+          <Setter Property="HorizontalAlignment" Value="Right"/>
+          <Setter Property="Foreground" Value="#8596AF"/>
+          <Setter Property="Text" Value="{x:Static nf:Oct.ArrowRight}"/>
+        </Style>
+      </Grid.Styles>
+      <StackPanel VerticalAlignment="Center" Margin="36,0,36,18">
+        <Viewbox MaxWidth="1000" StretchDirection="DownOnly" IsHitTestVisible="False">
+          <Grid Width="1000" Height="194">
+            <Border Width="224">
+              <Border.Background>
+                <RadialGradientBrush>
+                  <GradientStop Color="#36FF704C" Offset="0"/>
+                  <GradientStop Color="#00FF704C" Offset="1"/>
+                </RadialGradientBrush>
+              </Border.Background>
+            </Border>
+            <views:WelcomeGraph>
+              <views:WelcomeGraph.OpacityMask>
+                <LinearGradientBrush StartPoint="0%,50%" EndPoint="100%,50%">
+                  <GradientStop Color="Transparent" Offset="0"/>
+                  <GradientStop Color="White" Offset="0.28"/>
+                  <GradientStop Color="White" Offset="0.72"/>
+                  <GradientStop Color="Transparent" Offset="1"/>
+                </LinearGradientBrush>
+              </views:WelcomeGraph.OpacityMask>
+            </views:WelcomeGraph>
+            <TextBlock Classes="icon" Text="{x:Static nf:Dev.Git}" FontSize="118" HorizontalAlignment="Center">
+              <TextBlock.Foreground>
+                <LinearGradientBrush StartPoint="30%,0%" EndPoint="70%,100%">
+                  <GradientStop Color="#FF996D" Offset="0"/>
+                  <GradientStop Color="#F55031" Offset="1"/>
+                </LinearGradientBrush>
+              </TextBlock.Foreground>
+            </TextBlock>
+          </Grid>
+        </Viewbox>
+        <TextBlock Text="Just Another Git GUI" FontSize="38" FontWeight="SemiBold" Foreground="#F3F6FB"
+                   HorizontalAlignment="Center"/>
+        <Grid ColumnDefinitions="*,*,*" ColumnSpacing="16" MaxWidth="830" Margin="0,38,0,0">
+          <Button x:Name="WelcomeOpen" Click="OpenFolder" AutomationProperties.Name="Open repository"
+                  Background="#1E2D41" BorderBrush="#416289">
+            <StackPanel>
+              <Grid>
+                <TextBlock Classes="icon" Text="{x:Static nf:Oct.FileDirectoryOpenFill}" FontSize="26" Foreground="#79B2FF"/>
+                <TextBlock Classes="icon arrow"/>
+              </Grid>
+              <TextBlock Classes="title" Text="Open repository"/>
+              <TextBlock Classes="subtle" Text="Choose a local folder"/>
+            </StackPanel>
+          </Button>
+          <Button Grid.Column="1" x:Name="WelcomeClone" Click="Clone" AutomationProperties.Name="Clone repository">
+            <StackPanel>
+              <Grid>
+                <TextBlock Classes="icon" Text="{x:Static nf:Oct.RepoClone}" FontSize="26" Foreground="#61D6A0"/>
+                <TextBlock Classes="icon arrow"/>
+              </Grid>
+              <TextBlock Classes="title" Text="Clone repository"/>
+              <TextBlock Classes="subtle" Text="Enter a repository URL"/>
+            </StackPanel>
+          </Button>
+          <Button Grid.Column="2" x:Name="WelcomeGitHub" Click="GitHubMenu" AutomationProperties.Name="GitHub">
+            <StackPanel>
+              <Grid>
+                <TextBlock Classes="icon" Text="{x:Static nf:Oct.MarkGithub}" FontSize="26" Foreground="#C0A2FF"/>
+                <TextBlock Classes="icon arrow"/>
+              </Grid>
+              <TextBlock Classes="title" Text="GitHub"/>
+              <TextBlock Classes="subtle" Text="Sign in or browse repositories"/>
+            </StackPanel>
+          </Button>
+        </Grid>
+        <Grid Margin="0,18,0,0" Height="44" MaxWidth="830">
+          <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Center" IsVisible="{Binding !Failed}">
+            <TextBlock Classes="icon" Text="{x:Static nf:Oct.Inbox}" Foreground="#9BA9BE" FontSize="17"/>
+            <TextBlock Classes="subtle" Text="Or drop a repository folder here"/>
+          </StackPanel>
+          <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10" HorizontalAlignment="Center" IsVisible="{Binding Failed}">
+            <TextBlock Classes="icon" Text="{x:Static nf:Oct.Alert}" Foreground="#FFA889" FontSize="17"/>
+            <TextBlock Grid.Column="1" x:Name="WelcomeError" Text="{Binding Message}" ToolTip.Tip="{Binding Message}"
+                       VerticalAlignment="Center" FontSize="14" Foreground="#FFA889" MaxLines="2"
+                       TextWrapping="Wrap" TextTrimming="CharacterEllipsis"/>
+          </Grid>
+        </Grid>
+      </StackPanel>
+      <Border x:Name="DropFrame" IsVisible="False" IsHitTestVisible="False" BorderBrush="#79B2FF"
+              BorderThickness="2" CornerRadius="12" Background="#1079B2FF" Margin="16"/>
+    </Grid>
+    <ContentControl Grid.Row="1" x:Name="MergeHost" IsVisible="False" IsHitTestVisible="{Binding !Busy}"
+                    HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/>
+    <Panel Grid.Row="1" IsVisible="{Binding HasRepo}" IsHitTestVisible="{Binding !Busy}">
+    <Grid ColumnDefinitions="Auto,*" IsVisible="{Binding !#MergeHost.IsVisible}">
+      <Border Classes="panel" BorderThickness="0,0,1,0" x:Name="Sidebar" IsVisible="{Binding Sidebar}" Width="302">
+        <Grid RowDefinitions="41,Auto,*,Auto">
+          <Border BorderBrush="#303744" BorderThickness="0,0,0,1" Padding="12,0">
+            <DockPanel>
+              <Button DockPanel.Dock="Right" x:Name="FolderToggle" Classes="fileMode" IsVisible="False">
+                <TextBlock Classes="icon"/>
+              </Button>
+              <TextBlock Classes="title" Text="Source control"/>
+            </DockPanel>
+          </Border>
+          <Grid Grid.Row="1" ColumnDefinitions="*,Auto,Auto" Margin="10,10" ColumnSpacing="3">
+            <Button Grid.Column="1" Classes="fileMode" Classes.active="{Binding !TreeView}" x:Name="ListMode" Click="ChangeMode" ToolTip.Tip="List view">
+              <TextBlock Classes="icon" Text="{x:Static nf:Oct.ListUnordered}"/>
+            </Button>
+            <Button Grid.Column="2" Classes="fileMode" Classes.active="{Binding TreeView}" x:Name="TreeMode" Click="ChangeMode" ToolTip.Tip="Tree view">
+              <TextBlock Classes="icon" Text="{x:Static nf:Oct.GitBranch}"/>
+            </Button>
+            <TextBox PlaceholderText="Filter files…" Text="{Binding Filter}">
+              <TextBox.InnerLeftContent><TextBlock Classes="icon" Foreground="#9BA9BE" Text="{x:Static nf:Oct.Search}" Margin="10,0,0,0"/></TextBox.InnerLeftContent>
+            </TextBox>
+          </Grid>
+          <Grid Grid.Row="2" RowDefinitions="Auto,Auto,Auto,*" x:Name="FileLists">
+              <Border Classes="section">
+                <DockPanel>
+                  <Button x:Name="StageVisible" DockPanel.Dock="Right" Classes="bulk" Content="{Binding StageLabel}"
+                          IsEnabled="{Binding CanStage}" Click="StageAll" ToolTip.ShowOnDisabled="True"
+                          ToolTip.Tip="Stage matching changes. Hidden files and conflicts stay untouched."/>
+                  <StackPanel Orientation="Horizontal" Spacing="9">
+                    <TextBlock Classes="title" FontSize="12" Text="Changes"/>
+                    <Border Background="#303744" CornerRadius="11" Padding="7,2" VerticalAlignment="Center"><TextBlock FontSize="12" Text="{Binding PendingCount}"/></Border>
+                  </StackPanel>
+                </DockPanel>
+              </Border>
+              <views:FileList Grid.Row="1" x:Name="Changes" Editable="True" SelectionMode="Multiple" DoubleTapped="DoubleStage"/>
+              <Border Classes="section" Grid.Row="2">
+                <DockPanel>
+                  <Button x:Name="UnstageVisible" DockPanel.Dock="Right" Classes="bulk" Content="{Binding UnstageLabel}"
+                          IsEnabled="{Binding CanUnstage}" Click="UnstageAll" ToolTip.ShowOnDisabled="True"
+                          ToolTip.Tip="Unstage matching changes. Hidden files stay staged."/>
+                  <StackPanel Orientation="Horizontal" Spacing="9">
+                    <TextBlock Classes="title" FontSize="12" Text="Staged"/>
+                    <Border Background="#303744" CornerRadius="11" Padding="7,2" VerticalAlignment="Center"><TextBlock FontSize="12" Text="{Binding IndexCount}"/></Border>
+                  </StackPanel>
+                </DockPanel>
+              </Border>
+              <views:FileList Grid.Row="3" x:Name="Index" Editable="True" SelectionMode="Multiple" DoubleTapped="DoubleStage"/>
+          </Grid>
+          <Border Grid.Row="3" BorderBrush="#303744" BorderThickness="0,1,0,0" Padding="12" Background="#202633">
+            <StackPanel Spacing="8">
+              <DockPanel>
+                <TextBlock Classes="subtle" DockPanel.Dock="Right" Text="{Binding CommitCount}"/>
+                <TextBlock Classes="title" Text="Commit"/>
+              </DockPanel>
+              <ComboBox ItemsSource="{Binding Prefixes}" SelectionChanged="Prefix" IsVisible="{Binding Conventional}"
+                        PlaceholderText="Choose a prefix" HorizontalAlignment="Stretch"/>
+              <TextBox x:Name="Subject" Text="{Binding Summary}" PlaceholderText="Summary"/>
+              <TextBox x:Name="Details" Text="{Binding Body}" AcceptsReturn="True" TextWrapping="Wrap" Height="81" PlaceholderText="Description (optional)"/>
+              <Button x:Name="CommitButton" Classes="commit" Command="{Binding CommitCommand}"
+                      ToolTip.Tip="{Binding CommitHint}" ToolTip.ShowOnDisabled="True">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <TextBlock Classes="icon" Text="{x:Static nf:Oct.GitCommit}"/>
+                  <TextBlock VerticalAlignment="Center" MaxWidth="170" TextTrimming="CharacterEllipsis" Text="{Binding Branch,StringFormat='Commit to {0}'}"/>
+                </StackPanel>
+              </Button>
+            </StackPanel>
+          </Border>
+        </Grid>
+      </Border>
+      <Grid Grid.Column="1" x:Name="Workspace" RowDefinitions="*,Auto">
+        <Grid IsVisible="{Binding !FullHistory}" RowDefinitions="43,*">
+          <Border Classes="panel" BorderThickness="0,0,0,1" Padding="12,0">
+            <DockPanel>
+              <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="10">
+                <TextBlock IsVisible="{Binding HasSelection}" VerticalAlignment="Center" Foreground="#61D6A0" Text="{Binding Added}"/>
+                <TextBlock IsVisible="{Binding HasSelection}" VerticalAlignment="Center" Foreground="#FF8C90" Text="{Binding Removed}"/>
+                <Button x:Name="ResolveButton" Click="Resolve" Content="Resolve…" IsVisible="{Binding Conflict}"/>
+                <Button IsVisible="{Binding Selected.CanSplit, FallbackValue=False}" Command="{Binding ToggleSplitCommand}">
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <TextBlock Classes="icon" Text="{x:Static nf:Oct.Columns}"/>
+                    <TextBlock Text="Unified" IsVisible="{Binding Split}"/>
+                    <TextBlock Text="Split" IsVisible="{Binding !Split}"/>
+                  </StackPanel>
+                </Button>
+                <Button Command="{Binding ToggleSidebarCommand}" ToolTip.Tip="Toggle file list">
+                  <TextBlock Classes="icon" Text="{x:Static nf:Oct.ScreenFull}"/>
+                </Button>
+              </StackPanel>
+              <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8" IsVisible="{Binding HasSelection}">
+                <TextBlock Classes="icon" Text="{x:Static nf:Oct.File}"/>
+                <TextBlock Grid.Column="1" Classes="title" Text="{Binding Selected.Path}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Selected.Path}"/>
+                <Button Grid.Column="2" x:Name="DiffOptions" Content="•••" ToolTip.Tip="Diff options">
+                  <Button.Flyout><Flyout><StackPanel>
+                    <CheckBox Content="Wrap lines" IsChecked="{Binding Wrap}"/>
+                    <CheckBox Content="Show patch metadata" IsChecked="{Binding ShowPatchMetadata}"/>
+                    <Button x:Name="DiscardFile" Click="Discard" Content="{Binding Selected.DiscardLabel}"
+                            IsVisible="{Binding !Conflict}" IsEnabled="{Binding Selected.CanToggle}"/>
+                  </StackPanel></Flyout></Button.Flyout>
+                </Button>
+              </Grid>
+            </DockPanel>
+          </Border>
+          <TextBlock x:Name="NoFiles" Grid.Row="1" Classes="subtle" Text="{Binding EmptyMessage}" HorizontalAlignment="Center" IsVisible="{Binding !HasSelection}"/>
+          <DockPanel Grid.Row="1" IsVisible="{Binding HasSelection}">
+            <TextBlock DockPanel.Dock="Top" Text="{Binding PreviewNotice}" IsVisible="{Binding HasPreviewNotice}"
+                       Margin="12,5" Foreground="#E9BB80" TextWrapping="Wrap"/>
+            <ListBox x:Name="Patch" ItemsSource="{Binding Rows}" ScrollViewer.HorizontalScrollBarVisibility="Auto"/>
+          </DockPanel>
+        </Grid>
+        <Border Grid.Row="1" x:Name="LogPanel" ContextRequested="CommitContext" Classes="panel" BorderThickness="0,1,0,0">
+          <Grid RowDefinitions="41,*">
+            <Border BorderBrush="#303744" BorderThickness="0,0,0,1" Padding="12,0">
+              <DockPanel>
+                <Button DockPanel.Dock="Right" Command="{Binding ExpandHistoryCommand}">
+                  <StackPanel Orientation="Horizontal" Spacing="9">
+                    <TextBlock Classes="icon" Text="{x:Static nf:Oct.ScreenFull}"/>
+                    <TextBlock Text="All history" IsVisible="{Binding !FullHistory}"/>
+                    <TextBlock Text="Back to diff" IsVisible="{Binding FullHistory}"/>
+                  </StackPanel>
+                </Button>
+                <Button DockPanel.Dock="Right" x:Name="LastCommitButton" IsVisible="{Binding CanEditTip}">
+                  <Button.Flyout>
+                    <Flyout Placement="BottomEdgeAlignedRight" FlyoutPresenterClasses="workspaceMenu">
+                      <StackPanel x:Name="LastCommitActions" Width="214" Margin="8">
+                        <Button Classes="menuRow" x:Name="MoveAction" IsVisible="{Binding CanMoveTip}" Click="MoveLastCommit">
+                          <StackPanel Orientation="Horizontal" Spacing="10">
+                            <TextBlock Classes="icon" Width="18" Foreground="#9BA9BE" Text="{x:Static nf:Oct.GitBranch}"/>
+                            <TextBlock Text="Move last commit…"/>
+                          </StackPanel>
+                        </Button>
+                        <Button Classes="menuRow" Click="Undo" x:Name="UndoAction">
+                          <StackPanel Orientation="Horizontal" Spacing="10">
+                            <TextBlock Classes="icon" Width="18" Foreground="#9BA9BE" Text="{x:Static nf:Oct.ArrowLeft}"/>
+                            <TextBlock Text="Undo last commit…"/>
+                          </StackPanel>
+                        </Button>
+                      </StackPanel>
+                    </Flyout>
+                  </Button.Flyout>
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <TextBlock Text="Last commit"/>
+                    <TextBlock Classes="icon" Text="{x:Static nf:Oct.ChevronDown}"/>
+                  </StackPanel>
+                </Button>
+                <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Command="{Binding ToggleHistoryCommand}">
+                  <StackPanel Orientation="Horizontal" Spacing="10">
+                    <TextBlock Classes="icon" Text="{x:Static nf:Oct.ChevronDown}" IsVisible="{Binding HistoryOpen}"/>
+                    <TextBlock Classes="icon" Text="{x:Static nf:Oct.ChevronRight}" IsVisible="{Binding !HistoryOpen}"/>
+                    <TextBlock Classes="icon" Text="{x:Static nf:Oct.History}"/>
+                    <TextBlock Text="Recent commits" Classes="title" IsVisible="{Binding !FullHistory}"/>
+                    <TextBlock Text="All history" Classes="title" IsVisible="{Binding FullHistory}"/>
+                  </StackPanel>
+                </Button>
+              </DockPanel>
+            </Border>
+            <views:HistoryView x:Name="HistoryPreview" Grid.Row="1" DataContext="{Binding Graph}" IsVisible="{Binding Open}"/>
+            <DockPanel Grid.Row="1" IsVisible="{Binding !FullHistory}">
+              <Button DockPanel.Dock="Bottom" Content="Load older commits" HorizontalAlignment="Center"
+                      IsVisible="{Binding HasMore}" Command="{Binding MoreHistoryCommand}"/>
+              <TextBlock Classes="subtle" Text="No commits yet" Margin="20,10" IsVisible="{Binding NoHistory}"/>
+              <ListBox ItemsSource="{Binding History}">
+                <ListBox.ItemTemplate>
+                  <DataTemplate x:DataType="m:CommitInfo">
+                    <Button Classes="logEntry" Click="InspectCommit">
+                    <Border BorderThickness="0,0,0,1" BorderBrush="#303744" Height="32" Padding="15,0">
+                      <Grid ColumnDefinitions="32,*,76,100,104" ColumnSpacing="12" ToolTip.Tip="{Binding Details}">
+                        <Grid>
+                          <Border Width="2" Background="#79B2FF"/>
+                          <Ellipse Width="12" Height="12" StrokeThickness="2" Stroke="#79B2FF" Fill="#1B202B"/>
+                        </Grid>
+                        <TextBlock Grid.Column="1" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Text="{Binding Summary}"/>
+                        <TextBlock Grid.Column="2" Classes="subtle" FontFamily="Consolas,DejaVu Sans Mono,monospace" Foreground="#79B2FF" Text="{Binding ShortId}"/>
+                        <TextBlock Grid.Column="3" Classes="subtle" Text="{Binding Author}" TextTrimming="CharacterEllipsis"/>
+                        <TextBlock Grid.Column="4" Classes="subtle" Text="{Binding Time}" TextTrimming="CharacterEllipsis"/>
+                      </Grid>
+                    </Border>
+                    </Button>
+                  </DataTemplate>
+                </ListBox.ItemTemplate>
+              </ListBox>
+            </DockPanel>
+          </Grid>
+        </Border>
+      </Grid>
+    </Grid>
+    </Panel>
+    <Border Grid.Row="2" Classes="panel" BorderThickness="0,1,0,0" Padding="15,0">
+      <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14">
+        <StackPanel Orientation="Horizontal" Spacing="12" IsVisible="{Binding HasRepo}">
+          <TextBlock Classes="icon" Foreground="#9BA9BE" Text="{x:Static nf:Oct.GitBranch}"/>
+          <TextBlock Classes="subtle" Text="{Binding Branch}" MaxWidth="180" TextTrimming="CharacterEllipsis"/>
+          <TextBlock Classes="subtle" Text="{Binding Tracking}"/>
+          <Border Background="#303744" Width="1" Height="22"/>
+          <TextBlock Classes="subtle" Text="{Binding Status}"/>
+        </StackPanel>
+        <TextBlock Grid.Column="1" x:Name="StatusMessage" Classes="subtle" Classes.error="{Binding Failed}"
+                   Classes.onStart="{Binding !HasRepo}" Text="{Binding Message}"
+                   ToolTip.Tip="{Binding Message}" TextTrimming="CharacterEllipsis" HorizontalAlignment="Right"/>
+        <Panel Grid.Column="2" IsVisible="{Binding !Busy}">
+          <TextBlock Classes="subtle" IsVisible="{Binding !HasRepo}" Text="Ctrl + O    Open    ·    Ctrl + Shift + O    Clone"/>
+          <Panel IsVisible="{Binding HasRepo}">
+            <TextBlock Classes="subtle" IsVisible="{Binding !#MergeHost.IsVisible}" Text="Ctrl + S    Stage    ·    Ctrl + Enter    Commit"/>
+            <TextBlock Classes="subtle" IsVisible="{Binding #MergeHost.IsVisible}" Text="Merge editor"/>
+          </Panel>
+        </Panel>
+        <Button Grid.Column="2" IsVisible="{Binding Busy}" Content="Cancel" Command="{Binding CancelCommand}"/>
+      </Grid>
+    </Border>
+  </Grid>
+</Window>

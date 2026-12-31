@@ -1,0 +1,15 @@
+[package]
+name = "jagg-slint"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+async-channel = "2"
+tempfile = "3"
+slint = { version = "=1.18.1", default-features = false, features = ["std", "backend-winit", "renderer-femtovg", "renderer-software", "compat-1-18"] }
+
+# Use the installed runtime library without requiring Fontconfig development files.
+[target.'cfg(target_os = "linux")'.dependencies]
+fontique = { version = "0.11", features = ["fontconfig-dlopen"] }
+

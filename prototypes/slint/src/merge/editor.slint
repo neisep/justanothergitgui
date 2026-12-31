@@ -1,0 +1,420 @@
+import { ScrollView, Palette } from "std-widgets.slint";
+
+export struct Token { offset: int, value: string, ink: color }
+export struct CodeRow { number: string, tokens: [Token], block: int, first: bool, last: bool }
+export struct Decision { incoming: bool, current: bool, locked: bool, tint: color, hint: string }
+export enum Operation { incoming, current, previous, next, unresolved, neither, clear, keep, replace, undo, redo, finish, indent, navigate }
+
+component Label inherits Text {
+    font-size: 13px;
+    color: #e0e5ee;
+    vertical-alignment: center;
+    overflow: elide;
+}
+
+component Muted inherits Label { font-size: 12px; color: #91a0b7; }
+
+component BranchIcon inherits Path {
+    width: 14px; height: 14px; stroke-width: 1.5px;
+    commands: "M 2 3 L 2 10 M 2 4 C 4 4 5 7 9 7 M 2 0 a 1.6 1.6 0 1 1 -0.01 0 M 2 10 a 1.6 1.6 0 1 1 -0.01 0 M 11 5.4 a 1.6 1.6 0 1 1 -0.01 0";
+}
+
+component Button inherits Rectangle {
+    in property<string> label;
+    in property<bool> enabled: true;
+    in property<bool> plain;
+    in property<bool> primary;
+    in property<color> ink: #e0e5ee;
+    callback clicked();
+    height: primary ? 31px : 26px;
+    width: text.preferred-width + (primary ? 28px : 18px);
+    border-radius: 4px;
+    background: primary ? (!enabled ? #456187 : touch.has-hover ? #9dc9ff : #79b2ff)
+        : !enabled ? (plain ? transparent : #373d49) : touch.pressed ? #455773 : touch.has-hover ? #35465e
+        : plain ? transparent : #283140;
+    accessible-role: button;
+    accessible-label: label;
+    accessible-enabled: enabled;
+    accessible-action-default => { if root.enabled { root.clicked(); } }
+    text := Label {
+        text: root.label;
+        color: root.primary ? #101c28 : root.enabled ? root.ink : #8492a8;
+        font-size: root.primary || root.plain ? 13px : 12px;
+        font-weight: root.primary ? 600 : 400;
+        horizontal-alignment: center;
+    }
+    touch := TouchArea { enabled: root.enabled; mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
+component Arrow inherits Button {
+    in property<bool> up;
+    plain: true;
+    width: 38px;
+    accessible-label: up ? "Previous conflict" : "Next conflict";
+    Path {
+        x: 14px; y: 10px; height: 5px; width: 10px;
+        stroke: #e0e5ee; stroke-width: 1.5px;
+        MoveTo { x: 0; y: root.up ? 5 : 0; }
+        LineTo { x: 5; y: root.up ? 0 : 5; }
+        LineTo { x: 10; y: root.up ? 5 : 0; }
+    }
+}
+
+component Syntax inherits Rectangle {
+    in property<[Token]> tokens;
+    for part in root.tokens : Text {
+        x: part.offset * root.cell;
+        width: max(0px, parent.width - self.x);
+        color: part.ink; text: part.value;
+        font-family: "DejaVu Sans Mono"; font-size: 13px;
+        vertical-alignment: center;
+    }
+    private property<length> cell: unit.preferred-width / 64;
+    unit := Text { visible: false; font-family: "DejaVu Sans Mono"; font-size: 13px; text: "0000000000000000000000000000000000000000000000000000000000000000"; }
+}
+
+component Source inherits Rectangle {
+    in property<bool> incoming;
+    in property<string> branch;
+    in property<string> state;
+    in property<[CodeRow]> rows;
+    in property<[Decision]> decisions;
+    in property<int> active;
+    in property<int> columns;
+    in-out property<length> scroll <=> view.content-y;
+    callback select(int);
+    callback navigate(int);
+    private property<color> accent: incoming ? #79b2ff : #61d6a0;
+    private property<color> dim: incoming ? #3d5a7d : #35604e;
+    private property<color> tint: incoming ? #19283d : #162d2a;
+    private property<int> top: max(0, floor((-scroll - 7px) / 19.4px));
+    private property<length> gutter: root.rows.length >= 100000 ? 94px : 78px;
+    background: #151921;
+    clip: true;
+    Rectangle {
+        y: 0px; height: 38px; background: root.incoming ? #1c2a3f : #1b2c2b;
+        Rectangle { y: 37px; height: 1px; background: root.dim; }
+        title := Label { x: 16px; width: self.preferred-width; text: root.incoming ? "Incoming" : "Current"; color: root.accent; font-weight: 600; }
+        Muted { x: title.x + title.width + 9px; width: max(0px, parent.width - self.x - 152px); text: root.branch; }
+        Muted { x: parent.width - 149px; width: 137px; horizontal-alignment: right; text: root.state;
+            color: root.state.starts-with("Selected") ? root.accent : #91a0b7; }
+    }
+    Rectangle { x: 0px; y: 38px; width: 30px; height: parent.height - 38px; background: #191f29; }
+    view := ScrollView {
+        y: 38px; height: parent.height - self.y;
+        content-height: max(self.visible-height, root.rows.length * 19.4px + 14px);
+        content-width: max(self.visible-width, 111px + root.columns * 8px);
+        for i in max(0, min(root.rows.length - root.top, ceil(self.visible-height / 19.4px) + 2)) : Rectangle {
+            property<int> index: root.top + i;
+            property<CodeRow> line: root.rows[index];
+            property<int> block: line.block;
+            property<bool> in-block: block >= 0;
+            property<bool> picked: in-block && (root.incoming ? root.decisions[block].incoming : root.decisions[block].current);
+            property<color> edge: picked ? root.accent : root.dim;
+            x: -view.content-x; y: 7px + index * 19.4px; width: view.visible-width; height: 19.4px;
+            Muted { x: 30px; width: root.gutter - 39px; horizontal-alignment: right; font-family: "DejaVu Sans Mono"; text: parent.line.number; }
+            Rectangle {
+                x: root.gutter; width: parent.width - self.x; clip: true;
+                property<bool> picked: parent.picked; property<color> edge: parent.edge; property<CodeRow> info: parent.line; property<int> block: parent.block; property<bool> in-block: parent.in-block;
+                background: parent.in-block ? root.tint : transparent;
+                if parent.in-block : Rectangle { x: 0px; width: parent.picked ? 3px : 2px; background: parent.edge; }
+                if parent.line.first && parent.block == root.active : Rectangle { y: 0px; height: 1px; background: parent.edge; }
+                if parent.line.last && parent.block == root.active : Rectangle { y: parent.height - 1px; height: 1px; background: parent.edge; }
+                Syntax { x: view.content-x; width: view.content-width; tokens: parent.info.tokens; }
+                hit := TouchArea {
+                    enabled: parent.in-block;
+                    clicked => { root.navigate(parent.block); }
+                }
+            }
+            if in-block && (line.first || (index == root.top + 1 && root.top > 0 && !root.rows[root.top].first)) : Rectangle {
+                x: 0px; width: 30px;
+                property<int> id: parent.block;
+                property<bool> checked: parent.picked;
+                property<bool> locked: root.decisions[id].locked;
+                accessible-role: checkbox;
+                accessible-checked: checked;
+                accessible-label: (root.incoming ? "Incoming " : "Current ") + (id + 1);
+                accessible-action-default => { if !self.locked { root.select(self.id); } }
+                Rectangle {
+                    width: 14px; height: 14px; border-radius: 3px; border-width: 1px;
+                    border-color: parent.checked || tap.has-hover ? root.accent : #91a0b7;
+                    background: parent.checked ? root.accent : tap.has-hover ? root.tint : #151921;
+                    opacity: parent.locked ? 0.45 : 1;
+                    if parent.checked : Text { text: "✓"; font-size: 12px; font-weight: 800; color: #101c28;
+                        horizontal-alignment: center; vertical-alignment: center; }
+                }
+                tap := TouchArea { enabled: !parent.locked; mouse-cursor: pointer; clicked => { root.select(parent.id); } }
+            }
+        }
+    }
+}
+
+export component MergeWindow inherits Window {
+    title: "Resolve conflicts · Slint";
+    preferred-width: 1440px; preferred-height: 900px;
+    min-width: 820px; min-height: 520px;
+    default-font-family: "Noto Sans";
+    default-font-size: 13px;
+    background: #394354;
+    init => { Palette.color-scheme = ColorScheme.dark; }
+    in property<string> file;
+    in property<string> incoming-ref;
+    in property<string> current-ref;
+    in property<string> incoming-state;
+    in property<string> current-state;
+    in property<string> hint;
+    in property<color> hint-color;
+    in property<string> status;
+    in property<bool> demo;
+    in property<bool> empty;
+    in property<[CodeRow]> incoming-lines;
+    in property<[CodeRow]> current-lines;
+    in property<[CodeRow]> output-lines;
+    in property<[Decision]> decisions;
+    in property<int> active;
+    in property<int> remaining;
+    in property<int> columns;
+    in property<int> block-height;
+    in property<int> result-height;
+    in property<bool> follow-side;
+    in property<bool> ready;
+    in property<bool> confirming;
+    in property<bool> can-clear;
+    in property<bool> can-omit;
+    in property<bool> can-undo;
+    in property<bool> can-redo;
+    in property<bool> finished;
+    out property<int> first-line;
+    out property<int> caret: input.cursor-position-byte-offset;
+    out property<int> anchor: input.anchor-position-byte-offset;
+    out property<bool> editing: input.has-focus;
+    out property<int> top: max(0, floor((-output.content-y - 7px) / root.line-height));
+    out property<int> visible-lines: max(1, ceil(output.visible-height / root.line-height));
+    private property<int> last-caret: -1;
+    private property<length> caret-x;
+    private property<length> caret-y;
+    private property<bool> syntax: !input.has-focus || (root.caret == root.anchor && input.preedit-text == "");
+    private property<bool> caret-on: true;
+    private property<int> source-line;
+    private property<int> result-line;
+    in property<int> page-lines: 1;
+    private property<length> source-offset;
+    private property<float> col-ratio: 0.5;
+    private property<float> row-ratio: 0.55;
+    private property<length> left-width: clamp((root.width - 4px) * col-ratio, 360px, root.width - 364px);
+    private property<length> upper: clamp((root.height - 80px) * row-ratio, 150px, root.height - 220px);
+    callback operation(Operation, int);
+    callback edited(string, int);
+    callback viewport(bool);
+    callback close-editor();
+    forward-focus: shortcuts;
+    shortcuts := FocusScope {
+        key-pressed(event) => { return root.history-key(event); }
+    }
+    function history-key(event: KeyEvent) -> EventResult {
+        if event.modifiers.control && (event.text == "z" || event.text == "y" || event.text == "Z") {
+            root.operation(event.text == "y" || event.modifiers.shift ? Operation.redo : Operation.undo, root.active);
+            return accept;
+        }
+        return reject;
+    }
+    blink := Timer {
+        interval: 530ms;
+        running: input.has-focus && root.syntax && !root.finished;
+        triggered => { root.caret-on = !root.caret-on; }
+    }
+    changed top => { root.viewport(false); }
+    changed visible-lines => { root.viewport(false); }
+    changed caret => { root.viewport(false); }
+    changed upper => {
+        root.source-offset = clamp(root.source-offset, min(0px, root.upper - 52px - root.incoming-lines.length * 19.4px), 0px);
+    }
+    public function set-page(text: string, first: int, anchor: int, cursor: int) {
+        root.first-line = first;
+        root.last-caret = cursor;
+        input.text = text;
+        input.set-selection-offsets(anchor, cursor);
+    }
+    public function scroll-sources(row: int) {
+        root.source-line = row;
+        root.source-offset = clamp((3 - row) * 19.4px,
+            min(0px, root.upper - 52px - root.incoming-lines.length * 19.4px), 0px);
+    }
+    changed source-offset => { root.follow-block(); }
+    function follow-block() {
+        if !root.follow-side || input.has-focus || root.block-height * 19.4px < root.upper - 38px { return; }
+        if -root.source-offset > (root.source-line + root.block-height) * 19.4px { return; }
+        output.content-y = clamp((min(3, root.source-offset / 19.4px + root.source-line) - root.result-line) * root.line-height,
+            min(0px, output.visible-height - output.content-height), 0px);
+    }
+    public function show-location(row: int, line: int, sync: bool) {
+        root.source-line = row;
+        root.result-line = line;
+        if sync || row * 19.4px + root.source-offset >= root.upper - 38px
+            || (row + root.block-height) * 19.4px + root.source-offset <= 0px {
+            root.scroll-sources(row);
+        }
+        if sync || line * root.line-height + output.content-y < 0px
+            || (line + root.result-height) * root.line-height + output.content-y + 7px > output.visible-height {
+            output.content-y = clamp((3 - line) * root.line-height, min(0px, output.visible-height - output.content-height), 0px);
+        } else {
+            output.content-y = clamp(output.content-y, min(0px, output.visible-height - output.content-height), 0px);
+        }
+        output.content-x = 0px;
+        root.follow-block();
+    }
+    public function copy-result(text: string) {
+        clipboard.text = text;
+        clipboard.select-all();
+        clipboard.copy();
+        clipboard.text = "";
+    }
+    clipboard := TextInput { visible: false; single-line: false; }
+    private property<length> line-height: max(1px, (input.font-metrics.ascent - input.font-metrics.descent) * 1.28);
+
+    Rectangle {
+        y: 0px; height: 44px; background: #1b202b;
+        BranchIcon { x: 16px; y: 15px; stroke: #e9bb80; }
+        Label { x: 49px; width: progress.x - 56px; text: root.file; font-weight: 600; }
+        progress := Button { x: previous.x - self.width - 6px; plain: true;
+            label: root.remaining > 0 ? root.remaining + " unresolved" : "All resolved";
+            ink: root.remaining > 0 ? #e9bb80 : #61d6a0;
+            clicked => { root.operation(Operation.unresolved, root.active); } }
+        previous := Arrow { x: position.x - self.width; up: true;
+            clicked => { root.operation(Operation.previous, root.active); } }
+        position := Muted { x: next.x - self.width; width: self.preferred-width; text: "Block " + (root.active + 1) + " / " + root.decisions.length; }
+        next := Arrow { x: cancel.x - self.width - 8px;
+            clicked => { root.operation(Operation.next, root.active); } }
+        cancel := Button { x: save.x - self.width - 10px; plain: true; label: root.finished ? "Close" : "Cancel"; clicked => { root.close-editor(); } }
+        save := Button { x: parent.width - self.width - 12px; width: 120px; primary: true;
+            label: root.demo ? (root.finished ? "Staged" : "Save and stage") : "Copy result";
+            enabled: root.ready && !root.finished && (root.demo || !root.empty);
+            clicked => { root.operation(Operation.finish, root.active); } }
+    }
+    incoming := Source {
+        x: 0px; y: 45px; width: root.left-width; height: root.upper;
+        incoming: true; branch: root.incoming-ref; state: root.incoming-state;
+        rows: root.incoming-lines; decisions: root.decisions; active: root.active;
+        columns: root.columns; scroll <=> root.source-offset;
+        select(i) => { root.operation(Operation.incoming, i); }
+        navigate(i) => { root.operation(Operation.navigate, i); }
+    }
+    Source {
+        x: root.left-width + 4px; y: 45px; width: root.width - self.x; height: root.upper;
+        incoming: false; branch: root.current-ref; state: root.current-state;
+        rows: root.current-lines; decisions: root.decisions; active: root.active;
+        columns: root.columns; scroll <=> root.source-offset;
+        select(i) => { root.operation(Operation.current, i); }
+        navigate(i) => { root.operation(Operation.navigate, i); }
+    }
+    TouchArea {
+        x: root.left-width; y: 45px; height: root.upper; width: 4px; mouse-cursor: col-resize;
+        moved => { if self.pressed { root.col-ratio = (self.x + self.mouse-x) / root.width; } }
+        Rectangle { background: parent.has-hover || parent.pressed ? #79b2ff : #394354; }
+    }
+    TouchArea {
+        y: 45px + root.upper; height: 5px; mouse-cursor: row-resize;
+        moved => { if self.pressed { root.row-ratio = (self.y + self.mouse-y - 45px) / (root.height - 80px); } }
+        Rectangle { background: parent.has-hover || parent.pressed ? #79b2ff : #394354; }
+    }
+    result-bar := Rectangle {
+        y: 50px + root.upper; height: 38px; background: #1b202b;
+        Label { x: 16px; width: 48px; text: "Result"; font-weight: 600; }
+        Muted { x: 70px; width: first-btn.x - 80px; text: root.hint; color: root.hint-color; }
+        first-btn := Button { x: second-btn.x - self.width - 6px; label: root.confirming ? "Keep edit" : "Keep neither";
+            enabled: !root.finished && (root.confirming || root.can-omit);
+            clicked => { root.operation(root.confirming ? Operation.keep : Operation.neither, root.active); } }
+        second-btn := Button { x: undo.x - self.width - 14px; label: root.confirming ? "Replace edit" : "Clear";
+            ink: root.confirming ? #e9bb80 : #e0e5ee; enabled: !root.finished && (root.confirming || root.can-clear);
+            clicked => { root.operation(root.confirming ? Operation.replace : Operation.clear, root.active); } }
+        undo := Button { x: redo.x - self.width - 6px; label: "Undo"; enabled: root.can-undo && !root.finished;
+            clicked => { root.operation(Operation.undo, root.active); } }
+        redo := Button { x: parent.width - self.width - 16px; label: "Redo"; enabled: root.can-redo && !root.finished;
+            clicked => { root.operation(Operation.redo, root.active); } }
+    }
+    output := ScrollView {
+        y: result-bar.y + 39px; height: root.height - self.y - 31px;
+        content-height: max(self.visible-height, root.output-lines.length * root.line-height + 14px);
+        content-width: max(self.visible-width, input.preferred-width + 96px);
+        Rectangle { x: -output.content-x; y: -output.content-y; width: output.visible-width; height: output.visible-height; background: #151921; }
+        for i in max(0, min(root.output-lines.length - root.top, root.visible-lines + 2)) : Rectangle {
+            property<int> index: root.top + i;
+            property<CodeRow> line: root.output-lines[index];
+            property<color> ink: line.block < 0 ? transparent : root.decisions[line.block].tint;
+            x: 71px - output.content-x; y: 7px + self.index * root.line-height; width: output.visible-width - 83px; height: root.line-height;
+            background: self.ink.with-alpha(self.line.block < 0 ? 0 : 0.12);
+            if line.block >= 0 : Rectangle { x: 0px; width: 3px; background: parent.ink; }
+            if line.block == root.active && line.first : Rectangle { y: 0px; height: 1px; background: parent.ink; }
+            if line.block == root.active && line.last : Rectangle { y: parent.height - 1px; height: 1px; background: parent.ink; }
+            if line.block >= 0 && line.first : Muted {
+                x: 12px; font-family: "DejaVu Sans Mono"; color: #e9bb80;
+                text: root.decisions[parent.line.block].hint;
+            }
+            if root.syntax : Syntax { x: output.content-x; width: output.content-width; tokens: parent.line.tokens; }
+        }
+        input := TextInput {
+            x: 71px;
+            // Anchor to the visible line, keeping layout rounding local even on long selections.
+            y: 7px + root.top * root.line-height - (root.top - root.first-line) * self.preferred-height / max(1, root.page-lines);
+            height: max(output.visible-height, self.preferred-height); width: output.content-width - 79px;
+            single-line: false; wrap: no-wrap; vertical-alignment: TextVerticalAlignment.top; read-only: root.finished;
+            color: root.syntax ? transparent : #e0e5ee;
+            font-size: 13px; font-family: "DejaVu Sans Mono"; line-height-factor: 1.28;
+            selection-background-color: #375982; selection-foreground-color: #ffffff;
+            page-height: output.visible-height;
+            edited => { root.edited(self.text, self.cursor-position-byte-offset); }
+            key-pressed(event) => {
+                if root.history-key(event) == accept { return accept; }
+                if event.text == Key.Tab && !event.modifiers.shift && !root.finished {
+                    root.operation(Operation.indent, root.active);
+                    return accept;
+                }
+                if event.modifiers.control && (event.text == "a" || event.text == Key.Home || event.text == Key.End) {
+                    root.viewport(true);
+                }
+                return reject;
+            }
+            cursor-position-changed(pos) => {
+                root.caret-x = pos.x;
+                root.caret-y = pos.y;
+                root.caret-on = true;
+                if blink.running { blink.restart(); }
+                // Replacing a page also triggers this callback. Only follow actual cursor moves.
+                if self.cursor-position-byte-offset == root.last-caret { return; }
+                root.last-caret = self.cursor-position-byte-offset;
+                if !self.has-focus { return; }
+                if pos.y + self.y + output.content-y < 7px { output.content-y = min(0px, 7px - pos.y - self.y); }
+                if pos.y + self.y + root.line-height + 7px + output.content-y > output.visible-height {
+                    output.content-y = max(output.visible-height - output.content-height, output.visible-height - pos.y - self.y - root.line-height - 7px);
+                }
+                if pos.x + output.content-x < 0px { output.content-x = -pos.x; }
+                if pos.x + 95px + output.content-x > output.visible-width {
+                    output.content-x = max(output.visible-width - output.content-width, output.visible-width - pos.x - 95px);
+                }
+            }
+        }
+        if blink.running && root.caret-on : Rectangle {
+            x: input.x + root.caret-x; y: input.y + root.caret-y;
+            height: root.line-height; width: 1.5px; background: #e0e5ee;
+        }
+        Rectangle {
+            x: -output.content-x; y: -output.content-y; width: 71px; height: output.visible-height; background: #151921;
+            Rectangle { x: 53px; width: 1px; background: #303744; }
+            for i in max(0, min(root.output-lines.length - root.top, root.visible-lines + 2)) : Muted {
+                x: 0px; y: output.content-y + 7px + (root.top + i) * root.line-height; width: 53px; height: root.line-height;
+                horizontal-alignment: right; text: root.top + i + 1; font-family: "DejaVu Sans Mono";
+            }
+        }
+    }
+    Rectangle {
+        y: parent.height - 30px; height: 30px; background: #1b202b;
+        BranchIcon { x: 14px; y: 8px; stroke: #91a0b7; }
+        Muted { x: 39px; width: 150px; text: root.demo ? "main     |     Slint demo" : "Slint   /   Preview"; }
+        Muted { x: 196px; width: parent.width - 212px; horizontal-alignment: right;
+            color: root.finished ? #61d6a0 : #91a0b7;
+            text: root.status != "" ? root.status
+                : root.demo ? "Temporary Git repository  ·  Select a block from either side or edit Result directly"
+                : root.empty && root.ready ? "The result is empty  ·  File, index and clipboard unchanged"
+                : "Preview only  ·  The original file and index stay unchanged"; }
+    }
+}
